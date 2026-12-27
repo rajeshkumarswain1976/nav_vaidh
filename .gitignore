@@ -1,6 +1,8 @@
 # Local environment & private matter data (never commit)
 .env
 artifacts/
+backend_data/
+VAIDH_BACKEND_COMPLETE_HANDOFF*.zip
 
 # Python cache
 __pycache__/

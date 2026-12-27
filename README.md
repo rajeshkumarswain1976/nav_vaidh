@@ -1,66 +1,43 @@
-# VAIDH — Two-Page Legal Intelligence Workspace
+# VAIDH — Evidence-Grounded Legal Intelligence Application
 
-VAIDH is an evidence-grounded legal research and case intelligence application with **strictly two main pages**:
+VAIDH is a two-page, matter-isolated legal intelligence workbench connected to the real frozen **`VAIDH_APP_DATA` v1.0.0** backend handoff package (`backend_data/VAIDH_APP_DATA/`).
 
-1. **Welcome Page** — Editorial introduction, courthouse hero imagery, three core capability summaries, evidence-first principles, and a single primary CTA to enter the workspace.
-2. **Workspace Page** — One continuous, vertically scrollable workbench with sticky header, active matter selector (`Client A`, `Client B`, `Public Library`), compact anchor navigation, and seven ordered sections:
+## Application Structure (Exactly Two Main Pages)
+1. **Welcome Page** — Editorial introduction, courthouse hero imagery, Scales of Justice crest (`assets/vaidh/vaidh_logo.svg`), three core capability summaries, evidence-first principles, and a single CTA to enter the workspace.
+2. **Workspace Page** — One continuous vertically scrollable page with sticky header, active matter selector (`Client A`, `Client B`, `Public Library`), compact anchor navigation, and seven ordered sections:
    1. Workspace Overview
-   2. Document Intelligence
-   3. Legal Research
-   4. Evidence Review & Claim Verification
-   5. Meeting Intelligence & Minutes
-   6. Evaluation & Dependability
-   7. Sources & Audit Trail
+   2. Document Intelligence (original PDF preview, page prev/next, Hindi Contract Act p.2 OCR comparison flagged `Review required`, grouped NER entities with source links, duplicate aliases, `v1`/`v2` version switcher, optional Local/Jev triage)
+   3. Legal Research (live pure-Python Okapi BM25 across all **9,401** indexed passages, exported `Q01–Q09` sparse/dense/hybrid results, Client A-isolated `Q10` reranked by `A_all_negatives`, supporting & opposing evidence, verified knowledge-graph edges)
+   4. Evidence Review & Claim Verification (side-by-side Petition vs Response comparison, immutable `v1` vs active `v2`, missing petition payment date preserved as `"Not stated"` separate from invoice due date `15 March 2026`, all **9** claim checks with `C07–C09` in `Needs Review`)
+   5. Meeting Intelligence & Minutes (Client A isolated 45-span transcript, all 12 roles, all 12 structured minutes sections including `Open questions`, inline click-to-highlight from minutes to transcript span, `"Not stated"` owners/deadlines, chronological revision/cancellation links)
+   6. Evaluation & Dependability (real Task 11 reports, release gate, Retrieval Recall@5, Reranker A/B MRR@5, Claim metrics, Meeting Classifier per-class metrics, scoped Kaggle cache benchmark explicitly distinguished from local app latency, package validation notes)
+   7. Sources & Audit Trail (paginated matter-scoped registry across `9,422` public + `124` Client A / `15` Client B records, exact immutable citation resolver, SHA-256 display, scoped JSON audit export)
 
-## Visual Assets (`assets/vaidh/`)
-
-All eight images from `VAIDH_ANTIGRAVITY_DESIGN_KIT.zip` are preserved unmodified under `assets/vaidh/` and mapped sparingly as editorial accents (never behind dense tables, forms, or document passages):
-
-| Asset | Section | Placement |
-| --- | --- | --- |
-| `01_welcome_courthouse.jpg` | Welcome Page Hero | Atmospheric right-weighted hero with midnight navy scrim |
-| `08_workspace_architecture_columns.jpg` | 1. Workspace Overview | Compact subtle header accent |
-| `02_documents_law_library.jpg` | 2. Document Intelligence | Compact editorial side visual |
-| `03_legal_research_evidence_desk.jpg` | 3. Legal Research | Compact editorial side visual |
-| `05_claim_verification_justice_scales.jpg` | 4. Evidence Review & Claim Verification | Compact editorial side visual |
-| `07_meeting_intelligence_boardroom.jpg` | 5. Meeting Intelligence & Minutes | Compact editorial side visual |
-| `04_courtroom_workspace.jpg` | 6. Evaluation & Dependability | Subtle dark-overlay section divider strip |
-| `06_legal_reference_open_books.jpg` | 7. Sources & Audit Trail | Compact editorial side visual |
-
-## Running Locally
-
-No external packages are required — the server runs on Python 3.9+ standard library:
-
+## Quick Start (Zero Required Pip Installs)
 ```bash
-python3 server.py
+python3 server.py --port 8080
 ```
+Open `http://127.0.0.1:8080` (or `http://127.0.0.1:8080/#overview`).
 
-Open `http://127.0.0.1:8080` in your browser.
+`VAIDH_ARTIFACT_ROOT` automatically defaults to `backend_data/VAIDH_APP_DATA/` when present. Copy `.env.example` to `.env` to override settings.
 
-To connect existing VAIDH backend handoff artifacts (Task 9 evidence registry, Task 10 outputs, Task 11 regression report, document corpus, retrieval manifests, OCR validation), copy `.env.example` to `.env` and set `VAIDH_ARTIFACT_ROOT`, or pass it directly:
+## Backend Extraction & Integrity
+- Original archive: `VAIDH_BACKEND_COMPLETE_HANDOFF_v1.0.0.zip` (`1,267,831,712` bytes, preserved untouched, gitignored).
+- Extracted to: `backend_data/` (`123` files, `1,886,635,779` bytes uncompressed, gitignored).
+- SHA-256 verification: `120 / 120` manifested files verified (`0` failed, `0` missing).
+- Honest note: `PACKAGE_VALIDATION.json` confirms the original Task 12 freeze report / artifact manifest was not present in the archive; it is not fabricated.
 
-```bash
-python3 server.py --artifact-root /path/to/vaidh_handoff_artifacts --port 8080
-```
-
-## Artifact Readiness Status
-
-When this workspace was initialized, it contained only `VAIDH_ANTIGRAVITY_DESIGN_KIT.zip`. The backend handoff artifacts (indexes, models, Task 9 registry, Task 10 outputs, Task 11 regression report, Client A/B documents, and meeting transcripts) were not present in the workspace.
-
-Accordingly, VAIDH boots in honest **awaiting-artifacts mode** with zero fabricated data, fake citations, or simulated metrics, and exposes the exact startup manifest under **Workspace Overview → Startup artifact validation & connection manifest**.
+## Optional Live Neural Models & Jev
+- **Live neural inference** (`models/dense_e5`, `models/selected_reranker`, `models/meeting_classifier`): install optional packages listed in `requirements.txt` (`numpy`, `torch`, `transformers`, `safetensors`). Without them, live pure-Python BM25, graph traversal, PDF previews, and all verified exported `Q01–Q10` / claim / meeting outputs operate normally.
+- **Optional Jev decision intelligence** (`decision/`): disabled by default (`JEV_ENABLED=false`). Deterministic local routing runs with zero external API keys, and private Client A/B full text is never sent externally by default.
 
 ## Tests
-
 ```bash
 python3 -m unittest discover -s tests -v
 ```
 
-## Security & Data Invariants
-
-- Backend-enforced matter isolation for `client_a`, `client_b`, and `public`.
-- `public_eval` meeting records are excluded from public client evidence.
-- Cache keys include `matter_id`, `document_id`, `version_id`, `index_id`, and `model_id`.
-- Switching matters clears client-specific UI state immediately before fetching authorized data.
-- Missing petition payment dates stay `Not stated`; uncertain claims stay `Needs Review`.
-- Hindi Contract Act page 2 remains `Review required` unless an accepted OCR/visual validation artifact is provided.
-- Client A defaults to `v2` while preserving immutable historical `v1` citations with a newer-version notice.
+## Documentation & Reports
+- `VAIDH_BACKEND_ARTEFACT_INVENTORY.md`
+- `VAIDH_BACKEND_INTEGRATION_REPORT.md`
+- `VAIDH_COMPLETE_AUDIT_REPORT.md`
+- `VAIDH_FINAL_QA_REPORT.md`

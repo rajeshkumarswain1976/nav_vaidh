@@ -39,7 +39,7 @@ def make_handler(service: VaidhService, config: AppConfig):
             self.send_header("Referrer-Policy", "same-origin")
             self.send_header(
                 "Content-Security-Policy",
-                "default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; base-uri 'self'; frame-ancestors 'none'",
+                "default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; frame-src 'self'; base-uri 'self'; frame-ancestors 'none'",
             )
 
         def _send_bytes(self, body: bytes, content_type: str, status: HTTPStatus = HTTPStatus.OK, cache_control: str = "no-store", download_name: str = "") -> None:
@@ -97,6 +97,40 @@ def make_handler(service: VaidhService, config: AppConfig):
                             language=self._q(params, "language", ""),
                             version=self._q(params, "version", ""),
                             query=self._q(params, "q", ""),
+                        )
+                    )
+                    return
+
+                if path.startswith("/api/pdf/"):
+                    doc_id = unquote(path[len("/api/pdf/"):].strip("/"))
+                    pdf_path, filename = service.get_pdf_file(
+                        matter_id=self._q(params, "matter", ""),
+                        document_id=doc_id,
+                        version_id=self._q(params, "version", "") or None,
+                    )
+                    content = pdf_path.read_bytes()
+                    self.send_response(HTTPStatus.OK)
+                    self.send_header("Content-Type", "application/pdf")
+                    self.send_header("Content-Length", str(len(content)))
+                    self.send_header("Content-Disposition", f'inline; filename="{filename}"')
+                    self.send_header("Cache-Control", "no-store")
+                    self.send_header("X-Content-Type-Options", "nosniff")
+                    self.send_header("X-Frame-Options", "SAMEORIGIN")
+                    self.end_headers()
+                    if self.command != "HEAD":
+                        self.wfile.write(content)
+                    return
+
+                if path == "/api/decision/evaluate":
+                    doc_id = self._q(params, "document_id", "").strip()
+                    if not doc_id:
+                        self._send_json({"error": "document_id is required."}, HTTPStatus.BAD_REQUEST)
+                        return
+                    self._send_json(
+                        service.evaluate_decision(
+                            matter_id=self._q(params, "matter", ""),
+                            document_id=doc_id,
+                            version_id=self._q(params, "version", "") or None,
                         )
                     )
                     return
@@ -190,6 +224,8 @@ def make_handler(service: VaidhService, config: AppConfig):
                 self._send_json({"error": f"Unknown API endpoint: {path}"}, HTTPStatus.NOT_FOUND)
             except MatterAccessError as exc:
                 self._send_json({"error": str(exc), "code": "MATTER_ACCESS_DENIED"}, HTTPStatus.FORBIDDEN)
+            except FileNotFoundError as exc:
+                self._send_json({"error": str(exc), "code": "NOT_FOUND"}, HTTPStatus.NOT_FOUND)
             except ValueError as exc:
                 self._send_json({"error": str(exc), "code": "INVALID_REQUEST"}, HTTPStatus.BAD_REQUEST)
             except Exception as exc:  # pragma: no cover - defensive runtime boundary

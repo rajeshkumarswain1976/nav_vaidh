@@ -1,12 +1,17 @@
-# VAIDH core web application
-# Runs out of the box using Python 3.9+ standard library only (zero required pip installs).
+# VAIDH core application runs on Python 3.9+ standard library only (zero required installs):
+# - Real pure-Python Okapi BM25 over shared_public/indexes/bm25_tokens.jsonl (9,401 passages)
+# - Real knowledge graph traversal over shared_public/graph/graph_nodes.json + graph_edges.jsonl
+# - Real PDF streaming, OCR candidate review, NER entity links, duplicate aliases, v1/v2 lineage
+# - Real Client A/B workspaces, payment comparison, 9 claims, Q01-Q10 exported rankings, meeting minutes
+# - Optional Jev decision module with deterministic local router fallback
 #
-# Optional packages if connecting live local ML / retrieval / Streamlit handoff modules:
+# Optional packages ONLY if running live neural re-encoding/inference on the saved safetensors checkpoints:
 # numpy>=1.24
-# pandas>=2.0
-# rank-bm25>=0.2.2
-# sentence-transformers>=2.6
-# faiss-cpu>=1.8
 # torch>=2.1
 # transformers>=4.38
-# streamlit>=1.33
+# safetensors>=0.4
+# sentence-transformers>=2.6
+# rank-bm25>=0.2.2
+# networkx>=3.2
+# pymupdf>=1.24
+# sentencepiece>=0.1.99

@@ -1,28 +1,11 @@
 /* VAIDH Two-Page Legal Intelligence Frontend Controller
- *
- * Strict architecture:
- * - Exactly TWO main pages: Welcome (`#welcome`) and Workspace (`#workspace`).
- * - Seven ordered sections inside the single continuous scrollable Workspace.
- * - URL hash routing supports direct access (`/#overview`, `/#research`, etc.),
- *   refresh persistence, and browser Back/Forward navigation.
- * - Switching matters increments `matterEpoch`, aborts in-flight requests,
- *   clears all client-specific UI state, and reloads strictly from backend APIs.
- * - Zero inline styles (compatible with strict CSP `style-src 'self'`).
- * - Never fabricates results, scores, citations, or legal holdings.
+ * Connected to the real VAIDH_APP_DATA v1.0.0 backend handoff bundle.
  */
 
 (function () {
   "use strict";
 
-  const WORKSPACE_SECTIONS = [
-    "overview",
-    "documents",
-    "research",
-    "evidence",
-    "meetings",
-    "evaluation",
-    "sources",
-  ];
+  const WORKSPACE_SECTIONS = ["overview", "documents", "research", "evidence", "meetings", "evaluation", "sources"];
 
   const state = {
     page: "welcome",
@@ -36,26 +19,19 @@
     evVersion: "v2",
   };
 
-  // Safe DOM helpers (zero innerHTML with untrusted data, zero inline styles)
   function el(tag, attrs, children) {
     const node = document.createElement(tag);
     if (attrs) {
       Object.entries(attrs).forEach(([k, v]) => {
         if (v === null || v === undefined || v === false) return;
-        if (k === "className") {
-          node.className = v;
-        } else if (k === "textContent") {
-          node.textContent = v;
-        } else if (k.startsWith("on") && typeof v === "function") {
-          node.addEventListener(k.slice(2).toLowerCase(), v);
-        } else {
-          node.setAttribute(k, v === true ? "" : String(v));
-        }
+        if (k === "className") node.className = v;
+        else if (k === "textContent") node.textContent = v;
+        else if (k.startsWith("on") && typeof v === "function") node.addEventListener(k.slice(2).toLowerCase(), v);
+        else node.setAttribute(k, v === true ? "" : String(v));
       });
     }
     if (children) {
-      const list = Array.isArray(children) ? children : [children];
-      list.forEach((child) => {
+      (Array.isArray(children) ? children : [children]).forEach((child) => {
         if (child === null || child === undefined || child === false) return;
         node.appendChild(typeof child === "string" ? document.createTextNode(child) : child);
       });
@@ -91,9 +67,7 @@
     const qs = new URLSearchParams();
     if (params) {
       Object.entries(params).forEach(([k, v]) => {
-        if (v !== undefined && v !== null && String(v) !== "") {
-          qs.set(k, String(v));
-        }
+        if (v !== undefined && v !== null && String(v) !== "") qs.set(k, String(v));
       });
     }
     const url = qs.toString() ? `${path}?${qs.toString()}` : path;
@@ -108,22 +82,15 @@
     return data;
   }
 
-  function isAbortError(err) {
-    return Boolean(err && err.name === "AbortError");
-  }
+  function isAbortError(err) { return Boolean(err && err.name === "AbortError"); }
 
   function buildStateBox(title, detail, badgeText, badgeClass, variant, expectedList) {
-    const box = el("div", {
-      className: `state-box ${variant ? "state-box--" + variant : ""}`,
-    });
-    const head = el("p", { className: "state-box__title" }, [
+    const box = el("div", { className: `state-box ${variant ? "state-box--" + variant : ""}` });
+    box.appendChild(el("p", { className: "state-box__title" }, [
       badgeText ? el("span", { className: `badge ${badgeClass || "badge--pending"}`, textContent: badgeText }) : null,
       el("span", { textContent: title }),
-    ]);
-    box.appendChild(head);
-    if (detail) {
-      box.appendChild(el("p", { className: "state-box__detail", textContent: detail }));
-    }
+    ]));
+    if (detail) box.appendChild(el("p", { className: "state-box__detail", textContent: detail }));
     if (expectedList && expectedList.length) {
       const ul = el("ul", { className: "state-box__meta" });
       ul.appendChild(el("li", { textContent: "Expected artifact candidates:" }));
@@ -134,27 +101,17 @@
   }
 
   function buildErrorBox(sectionLabel, err, retryFn) {
-    const box = buildStateBox(
-      `Unable to load ${sectionLabel}`,
-      err ? err.message : "Network or server error occurred.",
-      "Error",
-      "badge--unsupported",
-      ""
-    );
+    const box = buildStateBox(`Unable to load ${sectionLabel}`, err ? err.message : "Network or server error occurred.", "Error", "badge--unsupported", "");
     if (typeof retryFn === "function") {
-      box.appendChild(
-        el("div", { className: "mt-12" }, [
-          el("button", { type: "button", className: "btn btn--secondary btn--sm", textContent: "Retry", onClick: retryFn }),
-        ])
-      );
+      box.appendChild(el("div", { className: "mt-12" }, [el("button", { type: "button", className: "btn btn--secondary btn--sm", textContent: "Retry", onClick: retryFn })]));
     }
     return box;
   }
 
   function outcomeBadgeClass(outcome) {
     const lower = String(outcome || "").toLowerCase();
-    if (lower === "supported") return "badge--supported";
-    if (lower === "unsupported") return "badge--unsupported";
+    if (lower === "supported" || lower === "passed" || lower === "ready") return "badge--supported";
+    if (lower === "unsupported" || lower === "failed" || lower === "cancelled") return "badge--unsupported";
     return "badge--review";
   }
 
@@ -162,16 +119,13 @@
     document.querySelectorAll(".anchor-link").forEach((a) => {
       const active = a.dataset.section === sectionId;
       a.classList.toggle("is-active", active);
-      if (active) {
-        a.setAttribute("aria-current", "true");
-      } else {
-        a.removeAttribute("aria-current");
-      }
+      if (active) a.setAttribute("aria-current", "true");
+      else a.removeAttribute("aria-current");
     });
   }
 
   // ------------------------------------------------------------------
-  // Drawer (Document Preview & Source Resolver) with Focus Trap
+  // Drawer (Document Preview with PDF/Pages/OCR/NER/Triage + Resolver)
   // ------------------------------------------------------------------
   let lastFocusedElement = null;
 
@@ -190,27 +144,18 @@
   function closeDrawer() {
     document.getElementById("drawer-backdrop").hidden = true;
     document.getElementById("detail-drawer").hidden = true;
-    if (lastFocusedElement && typeof lastFocusedElement.focus === "function") {
-      lastFocusedElement.focus();
-    }
+    if (lastFocusedElement && typeof lastFocusedElement.focus === "function") lastFocusedElement.focus();
   }
 
   function trapDrawerFocus(e) {
     const drawer = document.getElementById("detail-drawer");
     if (drawer.hidden || e.key !== "Tab") return;
-    const focusables = Array.from(
-      drawer.querySelectorAll('a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])')
-    );
+    const focusables = Array.from(drawer.querySelectorAll('a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'));
     if (!focusables.length) return;
     const first = focusables[0];
     const last = focusables[focusables.length - 1];
-    if (e.shiftKey && document.activeElement === first) {
-      e.preventDefault();
-      last.focus();
-    } else if (!e.shiftKey && document.activeElement === last) {
-      e.preventDefault();
-      first.focus();
-    }
+    if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+    else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
   }
 
   async function resolveAndShowSource(sourceId, versionId) {
@@ -222,134 +167,194 @@
     showSourceFeedback("");
     const epoch = state.matterEpoch;
     try {
-      const data = await apiGet("/api/resolve-source", {
-        matter: state.matter,
-        source_id: cleanId,
-        version: versionId || "",
-      });
+      const data = await apiGet("/api/resolve-source", { matter: state.matter, source_id: cleanId, version: versionId || "" });
       if (epoch !== state.matterEpoch) return;
       const frag = document.createDocumentFragment();
-      if (data.status === "unavailable") {
-        frag.appendChild(
-          buildStateBox(
-            "Source resolver unavailable",
-            data.reason || "Evidence registry artifact is not connected.",
-            "Unavailable",
-            "badge--pending",
-            "pending"
-          )
-        );
-      } else if (data.status === "not_found" || !data.source) {
-        frag.appendChild(
-          buildStateBox(
-            "Source not found",
-            `No authorized record matched source ID '${cleanId}'.`,
-            "Not found",
-            "badge--review",
-            ""
-          )
-        );
+      if (data.status !== "connected" || !data.source) {
+        frag.appendChild(buildStateBox(data.status === "unavailable" ? "Source resolver unavailable" : "Source not found", data.reason || `No authorized record matched '${cleanId}'.`, data.status === "unavailable" ? "Unavailable" : "Not found", "badge--review", "pending"));
       } else {
         const s = data.source;
         if (s.newer_version_notice) {
-          frag.appendChild(
-            el("div", { className: "policy-banner policy-banner--review" }, [
-              el("span", { className: "badge badge--review", textContent: "Historical Version" }),
-              el("span", { textContent: s.newer_version_notice }),
-            ])
-          );
+          frag.appendChild(el("div", { className: "policy-banner policy-banner--review" }, [
+            el("span", { className: "badge badge--review", textContent: "Historical Version" }),
+            el("span", { textContent: s.newer_version_notice }),
+          ]));
         }
-        const meta = el("ul", { className: "kv-list" }, [
-          ["Source ID", s.source_id || s.id || "Not stated"],
-          ["Matter / Scope", s.matter_id || s.matter || s.visibility || "Not stated"],
+        frag.appendChild(el("ul", { className: "kv-list" }, [
+          ["Source / Evidence ID", s.source_id || s.id || "Not stated"],
+          ["Matter / Scope", s.matter_id || s.visibility || "Not stated"],
           ["Document ID", s.document_id || "Not stated"],
-          ["Version ID", s.version_id || s.version || "Not stated"],
-          ["Page / Span Locator", s.locator || s.page || s.span || "Not stated"],
+          ["Version ID", s.version_id || "Not stated"],
+          ["Locator", s.locator || "Not stated"],
           ["Offsets", s.offsets !== undefined ? JSON.stringify(s.offsets) : "Not stated"],
-        ].map(([k, v]) => el("li", {}, [el("strong", { textContent: k }), el("span", { className: "mono", textContent: String(v) })])));
-        frag.appendChild(meta);
-        frag.appendChild(
-          el("div", {
-            className: "passage-block",
-            textContent: s.text || s.passage || "No source text stored in record.",
-          })
-        );
+          ["Content SHA-256", s.sha256 ? String(s.sha256).slice(0, 24) + "…" : "Not stated"],
+        ].map(([k, v]) => el("li", {}, [el("strong", { textContent: k }), el("span", { className: "mono", textContent: String(v) })]))));
+        frag.appendChild(el("div", { className: "passage-block", textContent: s.text || s.passage || "No source text stored." }));
       }
       openDrawer("Citation Resolver", cleanId, frag);
     } catch (err) {
       if (epoch !== state.matterEpoch || isAbortError(err)) return;
-      const box = buildStateBox(
-        err.status === 403 ? "Access denied by matter isolation" : "Resolution error",
-        err.message,
-        err.status === 403 ? "403 Forbidden" : "Error",
-        "badge--unsupported",
-        ""
-      );
-      openDrawer("Citation Resolver", cleanId, box);
+      openDrawer("Citation Resolver", cleanId, buildStateBox(err.status === 403 ? "Access denied by matter isolation" : "Resolution error", err.message, err.status === 403 ? "403 Forbidden" : "Error", "badge--unsupported", ""));
+    }
+  }
+
+  async function runDecisionTriage(docId, versionId, targetWrap) {
+    clearNode(targetWrap);
+    targetWrap.appendChild(el("p", { className: "muted-text", textContent: "Running decision triage…" }));
+    try {
+      const res = await apiGet("/api/decision/evaluate", { matter: state.matter, document_id: docId, version: versionId || "" });
+      const ens = res.ensemble || {};
+      clearNode(targetWrap);
+      targetWrap.appendChild(el("div", { className: "notice-item notice-item--info mt-12" }, [
+        el("strong", { textContent: `Triage: ${ens.status || "Unknown"} · Route: ${ens.processing_route || "N/A"}` }),
+        el("span", { textContent: `Mode: ${res.mode} · Priority score: ${ens.review_priority_score} · Confidence: ${ens.confidence} · ${ens.rationale || ""}` }),
+      ]));
+    } catch (err) {
+      clearNode(targetWrap);
+      targetWrap.appendChild(el("p", { className: "muted-text", textContent: `Triage failed: ${err.message}` }));
     }
   }
 
   async function previewDocument(docId, versionId) {
     const epoch = state.matterEpoch;
     try {
-      const data = await apiGet(`/api/documents/${encodeURIComponent(docId)}`, {
-        matter: state.matter,
-        version: versionId || "",
-      });
+      const data = await apiGet(`/api/documents/${encodeURIComponent(docId)}`, { matter: state.matter, version: versionId || "" });
       if (epoch !== state.matterEpoch) return;
       const frag = document.createDocumentFragment();
       if (data.status !== "connected" || !data.document) {
-        frag.appendChild(
-          buildStateBox("Document preview unavailable", data.reason || "Document not found.", "Unavailable", "badge--pending", "pending")
-        );
-      } else {
-        const d = data.document;
-        if (d.newer_version_notice) {
-          frag.appendChild(
-            el("div", { className: "policy-banner policy-banner--review" }, [
-              el("span", { className: "badge badge--review", textContent: "Historical v1" }),
-              el("span", { textContent: d.newer_version_notice }),
-            ])
-          );
-        }
-        if (d.review_notice) {
-          frag.appendChild(
-            el("div", { className: "policy-banner policy-banner--review" }, [
-              el("span", { className: "badge badge--review", textContent: "Review required" }),
-              el("span", { textContent: d.review_notice }),
-            ])
-          );
-        }
-        const meta = el("ul", { className: "kv-list" }, [
-          ["Filename", d.filename || d.title || docId],
-          ["Matter", d.matter_id || d.matter || "Not stated"],
-          ["Type", d.doc_type || d.type || "Not stated"],
-          ["Language", d.language || "Not stated"],
-          ["Version", d.version_id || d.version || "Not stated"],
-          ["Status", d.processing_status || d.status || "Not stated"],
-          ["Duplicate Aliases", Array.isArray(d.aliases) ? d.aliases.join(", ") || "None" : "Not stated"],
-          ["NER Entities", Array.isArray(d.entities) ? `${d.entities.length} recorded` : "Not available"],
-        ].map(([k, v]) => el("li", {}, [el("strong", { textContent: k }), el("span", { textContent: String(v) })])));
-        frag.appendChild(meta);
-        if (Array.isArray(d.pages) && d.pages.length) {
-          d.pages.forEach((p, idx) => {
-            frag.appendChild(el("h4", { className: "serif-h3 mt-16", textContent: `Page ${p.page_number || idx + 1}` }));
-            frag.appendChild(el("div", { className: "passage-block", textContent: p.text || "No extracted text." }));
-          });
-        } else if (d.text || d.extracted_text) {
-          frag.appendChild(el("div", { className: "passage-block", textContent: d.text || d.extracted_text }));
-        } else {
-          frag.appendChild(el("p", { className: "muted-text mt-12", textContent: "No page-level extracted text attached to this record." }));
-        }
+        frag.appendChild(buildStateBox("Document preview unavailable", data.reason || "Document not found.", "Unavailable", "badge--pending", "pending"));
+        openDrawer("Document Preview", docId, frag);
+        return;
       }
+
+      const d = data.document;
+      if (d.newer_version_notice) {
+        frag.appendChild(el("div", { className: "policy-banner policy-banner--review" }, [
+          el("span", { className: "badge badge--review", textContent: "Historical v1" }),
+          el("span", { textContent: d.newer_version_notice }),
+        ]));
+      }
+      if (d.review_notice) {
+        frag.appendChild(el("div", { className: "policy-banner policy-banner--review" }, [
+          el("span", { className: "badge badge--review", textContent: "Review required" }),
+          el("span", { textContent: d.review_notice }),
+        ]));
+      }
+
+      // Version lineage switcher
+      if (Array.isArray(d.available_versions) && d.available_versions.length > 1) {
+        frag.appendChild(el("div", { className: "version-chips" }, [
+          el("span", { className: "muted-text", textContent: "Versions:" }),
+          ...d.available_versions.map((v) =>
+            el("button", {
+              type: "button",
+              className: `btn btn--sm ${v === d.version_id ? "btn--primary" : "btn--secondary"}`,
+              textContent: v,
+              onClick: () => previewDocument(docId, v),
+            })
+          ),
+        ]));
+      }
+
+      frag.appendChild(el("ul", { className: "kv-list mt-12" }, [
+        ["Filename", d.filename || d.title || docId],
+        ["Matter", d.matter_id || "Not stated"],
+        ["Type", d.doc_type || "Not stated"],
+        ["Language", d.language || "Not stated"],
+        ["Version", d.version_id || "Not stated"],
+        ["Pages", String(d.page_count || 1)],
+        ["Status", d.processing_status || "Not stated"],
+        ["SHA-256", d.text_sha256 ? String(d.text_sha256).slice(0, 24) + "…" : "Not stated"],
+        ["Duplicate Aliases", Array.isArray(d.aliases) && d.aliases.length ? d.aliases.join(", ") : "None detected"],
+      ].map(([k, v]) => el("li", {}, [el("strong", { textContent: k }), el("span", { className: "mono", textContent: String(v) })]))));
+
+      // Optional Jev / Local Decision Triage button
+      const triageOut = el("div");
+      frag.appendChild(el("div", { className: "mt-12" }, [
+        el("button", {
+          type: "button",
+          className: "btn btn--secondary btn--sm",
+          textContent: "Run Document Triage (Local / Optional Jev)",
+          onClick: () => runDecisionTriage(docId, d.version_id, triageOut),
+        }),
+      ]));
+      frag.appendChild(triageOut);
+
+      // Original PDF embed when file exists
+      if (d.has_pdf) {
+        const pdfUrl = `/api/pdf/${encodeURIComponent(docId)}?matter=${encodeURIComponent(state.matter)}&version=${encodeURIComponent(d.version_id || "")}`;
+        frag.appendChild(el("div", { className: "flex-gap-8 mt-16" }, [
+          el("a", { href: pdfUrl, target: "_blank", rel: "noopener", className: "btn btn--secondary btn--sm", textContent: "Open original PDF in new tab" }),
+        ]));
+        frag.appendChild(el("iframe", { src: pdfUrl, title: `Original PDF preview for ${d.filename}`, className: "pdf-frame" }));
+      }
+
+      // Page-by-page navigation over extracted text & OCR
+      if (Array.isArray(d.pages) && d.pages.length) {
+        let idx = 0;
+        const pageLabel = el("span", { className: "mono", textContent: "" });
+        const pageMeta = el("div", { className: "muted-text mt-12" });
+        const pageText = el("div", { className: "passage-block" });
+        const prevBtn = el("button", { type: "button", className: "btn btn--secondary btn--sm", textContent: "Previous Page" });
+        const nextBtn = el("button", { type: "button", className: "btn btn--secondary btn--sm", textContent: "Next Page" });
+
+        const renderPage = () => {
+          const p = d.pages[idx];
+          pageLabel.textContent = `Page ${p.page_number || idx + 1} of ${d.pages.length}`;
+          pageMeta.textContent = `Method: ${p.extraction_method || "native"} · Quality: ${p.native_quality || "not rated"}` + (p.ocr && p.ocr.confidence ? ` · OCR conf: ${Number(p.ocr.confidence).toFixed(3)}` : "");
+          pageText.textContent = p.text || "No extracted text.";
+          prevBtn.disabled = idx <= 0;
+          nextBtn.disabled = idx >= d.pages.length - 1;
+        };
+        prevBtn.addEventListener("click", () => { if (idx > 0) { idx -= 1; renderPage(); } });
+        nextBtn.addEventListener("click", () => { if (idx < d.pages.length - 1) { idx += 1; renderPage(); } });
+        renderPage();
+        frag.appendChild(el("div", { className: "page-nav-bar" }, [prevBtn, pageLabel, nextBtn]));
+        frag.appendChild(pageMeta);
+        frag.appendChild(pageText);
+      } else if (d.extracted_text) {
+        frag.appendChild(el("h4", { className: "serif-h3 mt-16", textContent: "Extracted Corpus Text" }));
+        frag.appendChild(el("div", { className: "passage-block", textContent: d.extracted_text.slice(0, 6000) + (d.extracted_text.length > 6000 ? "\n… [truncated in preview; use Sources registry for offsets]" : "") }));
+      }
+
+      // Hindi Contract Act Page 2 OCR candidate side-by-side comparison
+      if (d.hindi_page2_review) {
+        const hr = d.hindi_page2_review;
+        frag.appendChild(el("h4", { className: "serif-h3 mt-16", textContent: `Hindi Contract Act p.2 OCR Review (Confidence: ${hr.ocr_confidence ? Number(hr.ocr_confidence).toFixed(3) : "N/A"})` }));
+        frag.appendChild(el("div", { className: "ocr-compare-grid" }, [
+          el("div", {}, [el("strong", { textContent: `Native Text (${hr.native_characters} chars)` }), el("div", { className: "passage-block", textContent: (hr.native_text || "").slice(0, 1200) })]),
+          el("div", {}, [el("strong", { textContent: `OCR Candidate — Unaccepted (${hr.ocr_characters} chars)` }), el("div", { className: "passage-block", textContent: (hr.ocr_candidate_text || "").slice(0, 1200) })]),
+        ]));
+      }
+
+      // Grouped NER entities with clickable source links
+      if (Array.isArray(d.entities) && d.entities.length) {
+        const grouped = {};
+        d.entities.forEach((ent) => {
+          const lbl = ent.label || "ENTITY";
+          (grouped[lbl] = grouped[lbl] || []).push(ent);
+        });
+        frag.appendChild(el("h4", { className: "serif-h3 mt-16", textContent: `Named Entities (${d.entities.length})` }));
+        Object.entries(grouped).forEach(([lbl, list]) => {
+          frag.appendChild(el("div", { className: "entity-group" }, [
+            el("span", { className: "badge badge--info", textContent: `${lbl} (${list.length})` }),
+            el("div", { className: "entity-chips" }, list.map((ent) =>
+              el("button", {
+                type: "button",
+                className: "chip-btn",
+                title: `Open source p.${ent.page || 1} (${ent.start_char}:${ent.end_char})`,
+                textContent: `${ent.entity_text} (p.${ent.page || 1})`,
+                onClick: () => resolveAndShowSource(ent.source_id, ent.version_id),
+              })
+            )),
+          ]));
+        });
+      }
+
       openDrawer("Document Preview", docId, frag);
     } catch (err) {
       if (epoch !== state.matterEpoch || isAbortError(err)) return;
-      openDrawer(
-        "Document Preview",
-        docId,
-        buildStateBox(err.status === 403 ? "Access denied" : "Error", err.message, "Blocked", "badge--unsupported", "")
-      );
+      openDrawer("Document Preview", docId, buildStateBox(err.status === 403 ? "Access denied" : "Error", err.message, "Blocked", "badge--unsupported", ""));
     }
   }
 
@@ -359,12 +364,8 @@
   function parseRouteFromLocation() {
     const hash = (window.location.hash || "").replace(/^#/, "").trim().toLowerCase();
     const path = (window.location.pathname || "/").toLowerCase();
-    if (WORKSPACE_SECTIONS.includes(hash)) {
-      return { page: "workspace", section: hash };
-    }
-    if (hash === "workspace" || path === "/workspace") {
-      return { page: "workspace", section: "overview" };
-    }
+    if (WORKSPACE_SECTIONS.includes(hash)) return { page: "workspace", section: hash };
+    if (hash === "workspace" || path === "/workspace") return { page: "workspace", section: "overview" };
     return { page: "welcome", section: null };
   }
 
@@ -372,7 +373,6 @@
     const opts = options || {};
     const updateHash = opts.updateHash !== false;
     state.page = page;
-
     const welcome = document.getElementById("page-welcome");
     const workspace = document.getElementById("page-workspace");
     const skipLink = document.getElementById("skip-link");
@@ -386,23 +386,14 @@
       document.title = "VAIDH — Legal Intelligence Workspace";
       if (skipLink) skipLink.setAttribute("href", "#workspace-main");
       setActiveAnchor(section);
-
       if (updateHash && window.location.hash !== `#${section}`) {
         window.history.pushState({ page: "workspace", section }, "", `#${section}`);
       }
-
       window.requestAnimationFrame(() => {
         const sec = document.getElementById(section);
-        if (sec) {
-          sec.scrollIntoView({ behavior: opts.instant ? "auto" : "smooth" });
-        } else {
-          window.scrollTo({ top: 0, behavior: "auto" });
-        }
+        if (sec) sec.scrollIntoView({ behavior: opts.instant ? "auto" : "smooth" });
       });
-
-      if (!opts.skipReload) {
-        loadWorkspaceData();
-      }
+      if (!opts.skipReload) loadWorkspaceData();
     } else {
       closeDrawer();
       workspace.hidden = true;
@@ -418,38 +409,23 @@
     }
   }
 
-  // Abort stale requests and wipe client-specific UI before switching matter
   function clearMatterSpecificUI() {
     state.matterEpoch += 1;
     if (state.matterController) state.matterController.abort();
     if (state.researchController) state.researchController.abort();
     state.matterController = new AbortController();
-
     closeDrawer();
     showSourceFeedback("");
-    document.getElementById("doc-filter-q").value = "";
-    document.getElementById("doc-filter-type").value = "";
-    document.getElementById("doc-filter-lang").value = "";
-    document.getElementById("doc-filter-version").value = "";
-    document.getElementById("research-query").value = "";
-    document.getElementById("src-search").value = "";
-    document.getElementById("src-resolve-id").value = "";
+    ["doc-filter-q", "doc-filter-type", "doc-filter-lang", "doc-filter-version", "research-query", "src-search", "src-resolve-id"].forEach((id) => {
+      document.getElementById(id).value = "";
+    });
     document.getElementById("ev-version-select").value = "v2";
     state.evVersion = "v2";
     state.sourcesOffset = 0;
 
     const resBox = document.getElementById("research-results");
     clearNode(resBox);
-    resBox.appendChild(
-      buildStateBox(
-        "Matter scope switched — previous research results cleared",
-        "Submit a query to retrieve evidence authorized strictly for the newly selected matter.",
-        "Scope cleared",
-        "badge--info",
-        ""
-      )
-    );
-
+    resBox.appendChild(buildStateBox("Matter scope switched — previous research results cleared", "Submit a query to retrieve evidence authorized strictly for the newly selected matter.", "Scope cleared", "badge--info", ""));
     ["ov-public-docs", "ov-public-sources", "ov-private-docs", "ov-private-sources"].forEach((id) => {
       document.getElementById(id).textContent = "—";
     });
@@ -458,7 +434,7 @@
   }
 
   // ------------------------------------------------------------------
-  // System status & artifact manifest
+  // System status & manifest
   // ------------------------------------------------------------------
   async function loadSystemStatus() {
     try {
@@ -467,47 +443,35 @@
       const connected = data.artifact_status.connected_count;
       const total = data.artifact_status.total_expected;
       const isLive = connected > 0;
-
-      const welcomePill = document.getElementById("welcome-artifact-pill");
-      welcomePill.textContent = isLive
-        ? `${connected}/${total} backend artifacts connected`
+      document.getElementById("welcome-artifact-pill").textContent = isLive
+        ? `${connected}/${total} real backend artefacts connected (v${data.artifact_status.bundle_version || "1.0.0"})`
         : "Awaiting backend handoff artifacts (0 fabricated records)";
-
       const wsBadge = document.getElementById("ws-artifact-badge");
-      wsBadge.textContent = isLive ? `Artifacts: ${connected}/${total}` : `Artifacts: ${connected}/${total} connected`;
+      wsBadge.textContent = isLive ? `Artefacts: ${connected}/${total} live` : `Artifacts: ${connected}/${total}`;
       wsBadge.className = `status-pill ${isLive ? "status-pill--connected" : "status-pill--pending"}`;
 
       document.getElementById("artifact-root-summary").textContent =
-        `Artifact root: ${data.artifact_status.artifact_root_label} · Mode: ${data.artifact_status.mode}. ` +
-        (data.artifact_status.warnings.join(" ") || "");
+        `Artifact root: ${data.artifact_status.artifact_root_label} · Mode: ${data.artifact_status.mode} · Load time: ${data.artifact_status.load_ms || 0} ms. ` +
+        (data.artifact_status.warnings || []).join(" ");
 
       const tbody = document.getElementById("artifact-manifest-body");
       clearNode(tbody);
       data.artifact_status.artifacts.forEach((a) => {
-        tbody.appendChild(
-          el("tr", {}, [
-            el("td", {}, [el("strong", { textContent: a.label }), el("div", { className: "muted-text", textContent: a.required_for })]),
-            el("td", { textContent: a.category }),
-            el("td", {}, [el("span", { className: `badge badge--${a.status}`, textContent: a.status })]),
-            el("td", {
-              className: "mono",
-              textContent: a.relative_path || a.expected_candidates.slice(0, 2).join(", "),
-            }),
-          ])
-        );
+        tbody.appendChild(el("tr", {}, [
+          el("td", {}, [el("strong", { textContent: a.label }), el("div", { className: "muted-text", textContent: a.required_for })]),
+          el("td", { textContent: a.category }),
+          el("td", {}, [el("span", { className: `badge badge--${a.status}`, textContent: a.status })]),
+          el("td", { className: "mono", textContent: (a.relative_path || a.expected_candidates.slice(0, 2).join(", ")) + (a.record_count !== null && a.record_count !== undefined ? ` (${a.record_count})` : "") }),
+        ]));
       });
-
       document.getElementById("hindi-ocr-banner").hidden = Boolean(data.hindi_contract_act_page_2_accepted);
     } catch (err) {
       document.getElementById("welcome-artifact-pill").textContent = "Backend status check failed";
-      const wsBadge = document.getElementById("ws-artifact-badge");
-      wsBadge.textContent = "Backend unreachable";
-      wsBadge.className = "status-pill";
     }
   }
 
   // ------------------------------------------------------------------
-  // Section 1: Workspace Overview
+  // 1. Overview
   // ------------------------------------------------------------------
   async function loadOverview() {
     const epoch = state.matterEpoch;
@@ -517,50 +481,27 @@
       if (epoch !== state.matterEpoch) return;
       document.getElementById("overview-matter-desc").textContent = data.matter_description;
       document.getElementById("ov-selected-label").textContent = data.matter_label;
-
-      document.getElementById("ov-public-docs").textContent =
-        data.shared_corpus.document_count !== null ? String(data.shared_corpus.document_count) : "Not connected";
-      document.getElementById("ov-public-sources").textContent =
-        data.shared_corpus.source_count !== null ? String(data.shared_corpus.source_count) : "Not connected";
-
-      document.getElementById("ov-private-docs").textContent =
-        data.selected_matter.is_public_only
-          ? "Excluded"
-          : (data.selected_matter.private_document_count !== null ? String(data.selected_matter.private_document_count) : "Not connected");
-      document.getElementById("ov-private-sources").textContent =
-        data.selected_matter.authorized_source_count !== null
-          ? String(data.selected_matter.authorized_source_count)
-          : "Not connected";
+      document.getElementById("ov-public-docs").textContent = data.shared_corpus.document_count !== null ? String(data.shared_corpus.document_count) : "Not connected";
+      document.getElementById("ov-public-sources").textContent = data.shared_corpus.source_count !== null ? data.shared_corpus.source_count.toLocaleString() : "Not connected";
+      document.getElementById("ov-private-docs").textContent = data.selected_matter.is_public_only ? "Excluded" : (data.selected_matter.private_document_count !== null ? String(data.selected_matter.private_document_count) : "Not connected");
+      document.getElementById("ov-private-sources").textContent = data.selected_matter.authorized_source_count !== null ? data.selected_matter.authorized_source_count.toLocaleString() : "Not connected";
 
       const notices = document.getElementById("ov-notices");
       clearNode(notices);
-      if (!data.manual_review_notices.length) {
-        notices.appendChild(el("p", { className: "muted-text", textContent: "No open manual-review notices." }));
-      } else {
-        data.manual_review_notices.forEach((n) => {
-          notices.appendChild(
-            el("div", { className: `notice-item notice-item--${n.severity}` }, [
-              el("strong", { textContent: n.title }),
-              el("span", { textContent: n.detail }),
-            ])
-          );
-        });
-      }
-
+      (data.manual_review_notices || []).forEach((n) => {
+        notices.appendChild(el("div", { className: `notice-item notice-item--${n.severity}` }, [
+          el("strong", { textContent: n.title }),
+          el("span", { textContent: n.detail }),
+        ]));
+      });
       const act = document.getElementById("ov-activity");
       clearNode(act);
-      if (!data.recent_activity.length) {
-        act.appendChild(el("li", { className: "muted-text", textContent: "No scoped activity yet." }));
-      } else {
-        data.recent_activity.forEach((item) => {
-          act.appendChild(
-            el("li", {}, [
-              el("span", { textContent: `${item.action} · ${item.target}` }),
-              el("span", { className: "activity-meta", textContent: item.timestamp.replace("T", " ").replace("Z", "") }),
-            ])
-          );
-        });
-      }
+      (data.recent_activity || []).forEach((item) => {
+        act.appendChild(el("li", {}, [
+          el("span", { textContent: `${item.action} · ${item.target}` }),
+          el("span", { className: "activity-meta", textContent: item.timestamp.replace("T", " ").replace("Z", "") }),
+        ]));
+      });
     } catch (err) {
       if (epoch !== state.matterEpoch || isAbortError(err)) return;
       const notices = document.getElementById("ov-notices");
@@ -570,7 +511,7 @@
   }
 
   // ------------------------------------------------------------------
-  // Section 2: Document Intelligence
+  // 2. Documents
   // ------------------------------------------------------------------
   async function loadDocuments() {
     const epoch = state.matterEpoch;
@@ -587,7 +528,6 @@
         version: document.getElementById("doc-filter-version").value,
       }, signal);
       if (epoch !== state.matterEpoch) return;
-
       clearNode(stateEl);
       clearNode(tbody);
 
@@ -606,64 +546,37 @@
       if (data.status !== "connected") {
         tableWrap.hidden = true;
         stateEl.hidden = false;
-        stateEl.appendChild(
-          buildStateBox(
-            "Document corpus not connected",
-            data.reason,
-            "Pending Artifact",
-            "badge--pending",
-            "pending",
-            data.expected_artifacts
-          )
-        );
+        stateEl.appendChild(buildStateBox("Document corpus not connected", data.reason, "Pending Artifact", "badge--pending", "pending", data.expected_artifacts));
         return;
       }
-
       if (!data.documents.length) {
         tableWrap.hidden = true;
         stateEl.hidden = false;
-        stateEl.appendChild(
-          buildStateBox(
-            "No matching authorized documents",
-            "Use Reset or adjust filters / matter scope.",
-            "0 matches",
-            "badge--info",
-            ""
-          )
-        );
+        stateEl.appendChild(buildStateBox("No matching authorized documents", "Use Reset or adjust filters / matter scope.", "0 matches", "badge--info", ""));
         return;
       }
-
-      stateEl.hidden = true;
+      stateEl.hidden = false;
+      stateEl.appendChild(el("p", { className: "muted-text", textContent: `Showing ${data.documents.length} of ${data.total_matched || data.documents.length} matching authorized documents (${data.total_authorized || data.documents.length} total in scope).` }));
       tableWrap.hidden = false;
+
       data.documents.forEach((doc) => {
-        const docId = doc.document_id || doc.id || "";
-        const ver = doc.version_id || doc.version || "";
-        const statusText = doc.page_2_review_status || doc.processing_status || doc.status || "Indexed";
+        const docId = doc.document_id || "";
+        const ver = doc.version_id || "v1";
+        const statusText = doc.page_2_review_status || doc.processing_status || "Indexed";
         const badgeCls = statusText.toLowerCase().includes("review") ? "badge--review" : "badge--supported";
-        tbody.appendChild(
-          el("tr", {}, [
-            el("td", {}, [
-              el("strong", { textContent: doc.filename || doc.title || docId }),
-              doc.newer_version_notice
-                ? el("div", { className: "muted-text", textContent: doc.newer_version_notice })
-                : null,
-            ]),
-            el("td", { className: "mono", textContent: doc.matter_id || doc.matter || "public" }),
-            el("td", { textContent: doc.doc_type || doc.type || "Not stated" }),
-            el("td", { textContent: doc.language || "Not stated" }),
-            el("td", { className: "mono", textContent: ver || "Not stated" }),
-            el("td", {}, [el("span", { className: `badge ${badgeCls}`, textContent: statusText })]),
-            el("td", {}, [
-              el("button", {
-                type: "button",
-                className: "btn btn--secondary btn--sm",
-                textContent: "Preview",
-                onClick: () => previewDocument(docId, ver),
-              }),
-            ]),
-          ])
-        );
+        tbody.appendChild(el("tr", {}, [
+          el("td", {}, [
+            el("strong", { textContent: doc.filename || docId }),
+            doc.aliases && doc.aliases.length ? el("div", { className: "muted-text", textContent: `Duplicate alias: ${doc.aliases.join(", ")}` }) : null,
+            doc.newer_version_notice ? el("div", { className: "muted-text", textContent: doc.newer_version_notice }) : null,
+          ]),
+          el("td", { className: "mono", textContent: doc.matter_id || "public" }),
+          el("td", { textContent: doc.doc_type || "Not stated" }),
+          el("td", { textContent: doc.language || "Not stated" }),
+          el("td", { className: "mono", textContent: ver }),
+          el("td", {}, [el("span", { className: `badge ${badgeCls}`, textContent: statusText })]),
+          el("td", {}, [el("button", { type: "button", className: "btn btn--secondary btn--sm", textContent: doc.has_pdf ? "Open PDF" : "Preview", onClick: () => previewDocument(docId, ver) })]),
+        ]));
       });
     } catch (err) {
       if (epoch !== state.matterEpoch || isAbortError(err)) return;
@@ -675,7 +588,7 @@
   }
 
   // ------------------------------------------------------------------
-  // Section 3: Legal Research
+  // 3. Legal Research
   // ------------------------------------------------------------------
   async function executeResearch(e) {
     if (e) e.preventDefault();
@@ -686,8 +599,7 @@
     const epoch = state.matterEpoch;
 
     clearNode(box);
-    box.appendChild(el("div", { className: "state-box", textContent: "Querying authorized scope…" }));
-
+    box.appendChild(el("div", { className: "state-box", textContent: "Searching authorized corpus…" }));
     try {
       const data = await apiGet("/api/research", {
         matter: state.matter,
@@ -702,66 +614,48 @@
       if (epoch !== state.matterEpoch) return;
 
       clearNode(box);
-      const badgeText = data.abstained ? "Abstained" : "Evidence Retrieved";
-      const badgeCls = data.abstained ? "badge--review" : "badge--supported";
-      box.appendChild(
-        buildStateBox(
-          data.abstained ? "Evidence-based abstention" : "Retrieved evidence summary",
-          data.response_summary,
-          badgeText,
-          badgeCls,
-          data.abstained ? "pending" : ""
-        )
-      );
+      box.appendChild(buildStateBox(data.abstained ? "Evidence-based abstention" : "Retrieved evidence summary", data.response_summary, data.abstained ? "Abstained" : "Evidence Retrieved", data.abstained ? "badge--review" : "badge--supported", data.abstained ? "pending" : ""));
 
       if (data.supporting_evidence && data.supporting_evidence.length) {
-        box.appendChild(el("h3", { className: "serif-h3 mt-20", textContent: "Supporting evidence" }));
+        box.appendChild(el("h3", { className: "serif-h3 mt-20", textContent: `Supporting evidence (${data.supporting_evidence.length})` }));
         data.supporting_evidence.forEach((ev) => box.appendChild(renderEvidenceCard(ev)));
       }
-
       if (data.opposing_or_limiting_evidence && data.opposing_or_limiting_evidence.length) {
-        box.appendChild(el("h3", { className: "serif-h3 mt-20", textContent: "Opposing / limiting evidence" }));
+        box.appendChild(el("h3", { className: "serif-h3 mt-20", textContent: `Opposing / limiting evidence (${data.opposing_or_limiting_evidence.length})` }));
         data.opposing_or_limiting_evidence.forEach((ev) => box.appendChild(renderEvidenceCard(ev)));
       }
-
       if ((data.missing_information && data.missing_information.length) || (data.limitations && data.limitations.length)) {
-        const missingWrap = el("div", { className: "panel mt-16" }, [
+        box.appendChild(el("div", { className: "panel mt-16" }, [
           el("h4", { className: "panel__title", textContent: "Missing information & limitations" }),
           el("ul", { className: "kv-list" }, [
             ...(data.missing_information || []).map((m) => el("li", {}, [el("span", { textContent: m })])),
             ...(data.limitations || []).map((m) => el("li", {}, [el("span", { className: "muted-text", textContent: m })])),
           ]),
-        ]);
-        box.appendChild(missingWrap);
+        ]));
       }
-
       if (data.graph && data.graph.requested) {
-        const graphPanel = el("div", { className: "panel mt-12" }, [
-          el("h4", { className: "panel__title", textContent: "Source-backed graph expansion" }),
+        const gp = el("div", { className: "panel mt-12" }, [
+          el("h4", { className: "panel__title", textContent: "Source-backed knowledge graph" }),
           el("p", { className: "muted-text", textContent: data.graph.message }),
         ]);
         if (Array.isArray(data.graph.edges) && data.graph.edges.length) {
-          graphPanel.appendChild(
-            el("ul", { className: "kv-list mt-12" }, data.graph.edges.map((edge) =>
-              el("li", {}, [
-                el("span", { textContent: `${edge.source || edge.from || "?"} → ${edge.relation || "related"} → ${edge.target || edge.to || "?"}` }),
-                el("span", { className: "mono", textContent: edge.source_id || "verified" }),
-              ])
-            ))
-          );
+          gp.appendChild(el("ul", { className: "kv-list mt-12" }, data.graph.edges.map((edge) =>
+            el("li", {}, [
+              el("span", { textContent: `${edge.source_node} → ${edge.relation} → ${edge.target_node}` }),
+              el("span", { className: "mono", textContent: edge.support_passage_id || edge.supporting_document_id || "verified" }),
+            ])
+          )));
         }
-        box.appendChild(graphPanel);
+        box.appendChild(gp);
       }
-
-      const diag = el("details", { className: "disclosure" }, [
+      box.appendChild(el("details", { className: "disclosure" }, [
         el("summary", { textContent: "Retrieval diagnostics (BM25, dense, RRF, reranker, graph)" }),
         el("div", { className: "disclosure__body" }, [
           el("ul", { className: "kv-list" }, Object.entries(data.diagnostics || {}).map(([k, v]) =>
             el("li", {}, [el("strong", { textContent: k }), el("span", { className: "mono", textContent: String(v) })])
           )),
         ]),
-      ]);
-      box.appendChild(diag);
+      ]));
     } catch (err) {
       if (epoch !== state.matterEpoch || isAbortError(err)) return;
       clearNode(box);
@@ -775,31 +669,22 @@
     return el("article", { className: "evidence-card" }, [
       el("div", { className: "evidence-card__head" }, [
         el("h4", { className: "evidence-card__title", textContent: ev.title || srcId || "Source Passage" }),
-        ev.score !== undefined
-          ? el("span", { className: "badge badge--info", textContent: `#${ev.rank || "?"} · ${ev.score_label || "score"}: ${ev.score}` })
-          : null,
+        ev.score !== undefined && ev.score !== null ? el("span", { className: "badge badge--info", textContent: `#${ev.rank || "?"} · ${ev.score_label || "score"}: ${ev.score}` }) : null,
       ]),
       el("div", { className: "evidence-card__meta" }, [
         el("span", { textContent: `source_id=${srcId || "N/A"}` }),
         el("span", { textContent: `matter=${ev.matter_id || "public"}` }),
         el("span", { textContent: `doc=${ev.document_id || "N/A"}` }),
         el("span", { textContent: `ver=${verId || "N/A"}` }),
-        el("span", { textContent: `loc=${ev.locator || ev.page || "N/A"}` }),
+        el("span", { textContent: `loc=${ev.locator || "N/A"}` }),
       ]),
       el("p", { className: "evidence-card__passage", textContent: ev.passage || ev.text || "" }),
-      srcId
-        ? el("button", {
-            type: "button",
-            className: "btn btn--secondary btn--sm",
-            textContent: "Open original source",
-            onClick: () => resolveAndShowSource(srcId, verId),
-          })
-        : null,
+      srcId ? el("button", { type: "button", className: "btn btn--secondary btn--sm", textContent: "Open original source", onClick: () => resolveAndShowSource(srcId, verId) }) : null,
     ]);
   }
 
   // ------------------------------------------------------------------
-  // Section 4: Evidence Review & Claim Verification
+  // 4. Evidence Review & Claim Verification
   // ------------------------------------------------------------------
   async function loadEvidence() {
     const epoch = state.matterEpoch;
@@ -810,162 +695,111 @@
     const requestedVersion = state.matter === "client_a" ? (verSelect.value || "v2") : "";
 
     try {
-      const data = await apiGet("/api/evidence", {
-        matter: state.matter,
-        version: requestedVersion,
-      }, signal);
+      const data = await apiGet("/api/evidence", { matter: state.matter, version: requestedVersion }, signal);
       if (epoch !== state.matterEpoch) return;
-
       verSelect.disabled = state.matter !== "client_a";
       const noticeEl = document.getElementById("ev-version-notice");
-      if (data.newer_version_notice) {
-        noticeEl.hidden = false;
-        noticeEl.textContent = data.newer_version_notice;
-      } else {
-        noticeEl.hidden = true;
-        noticeEl.textContent = "";
-      }
+      noticeEl.hidden = !data.newer_version_notice;
+      noticeEl.textContent = data.newer_version_notice || "";
 
       clearNode(payWrap);
+      if (data.status === "restricted_scope") {
+        payWrap.appendChild(buildStateBox("Client A evidence restricted", data.reason, "Matter Restricted", "badge--info", "restricted"));
+        clearNode(claimsWrap);
+        claimsWrap.appendChild(buildStateBox("Claim checks restricted", data.reason, "Matter Restricted", "badge--info", "restricted"));
+        return;
+      }
+
       if (!data.payment_comparison || !data.payment_comparison.available) {
-        payWrap.appendChild(
-          buildStateBox(
-            "Payment comparison artifact not connected",
-            `${data.reason || ""} Missing petition payment date rule: ${data.claim_policy.missing_date_rule}`,
-            "Pending Artifact",
-            "badge--pending",
-            "pending",
-            data.expected_artifacts
-          )
-        );
+        payWrap.appendChild(buildStateBox("Payment comparison artifact not connected", data.reason, "Pending Artifact", "badge--pending", "pending", data.expected_artifacts));
       } else {
-        payWrap.appendChild(
-          el("div", { className: "table-wrap" }, [
+        const sbs = data.payment_comparison.side_by_side || [];
+        if (sbs.length) {
+          payWrap.appendChild(el("div", { className: "table-wrap" }, [
             el("table", { className: "data-table" }, [
-              el("thead", {}, [
-                el("tr", {}, ["Document", "Version", "Amount", "Payment Date", "Status", "Citation"].map((h) => el("th", { textContent: h }))),
-              ]),
-              el("tbody", {}, data.payment_comparison.rows.map((r) =>
-                el("tr", {}, [
-                  el("td", { textContent: r.document_id || r.source_label || "Not stated" }),
-                  el("td", { className: "mono", textContent: r.version_id || "Not stated" }),
-                  el("td", { textContent: r.amount || "Not stated" }),
-                  el("td", { textContent: r.payment_date || "Not stated" }),
-                  el("td", { textContent: r.status || "Not stated" }),
-                  el("td", {}, [
-                    r.source_id
-                      ? el("button", {
-                          type: "button",
-                          className: "btn btn--ghost btn--sm",
-                          textContent: r.source_id,
-                          onClick: () => resolveAndShowSource(r.source_id, r.version_id),
-                        })
-                      : el("span", { className: "muted-text", textContent: "Not stated" }),
+              el("thead", {}, [el("tr", {}, ["Field", "Petition (v1)", `Response (${data.selected_version})`, "Sources"].map((h) => el("th", { textContent: h })))]),
+              el("tbody", {}, sbs.map((r) => el("tr", {}, [
+                el("td", {}, [el("strong", { textContent: r.field })]),
+                el("td", { textContent: r.petition_value }),
+                el("td", { textContent: r.reply_value }),
+                el("td", {}, [
+                  el("div", { className: "flex-gap-8" }, [
+                    r.petition_source_id ? el("button", { type: "button", className: "btn btn--ghost btn--sm", textContent: "Petition", onClick: () => resolveAndShowSource(r.petition_source_id, r.petition_version_id) }) : null,
+                    r.reply_source_id ? el("button", { type: "button", className: "btn btn--ghost btn--sm", textContent: `Reply ${r.reply_version_id || ""}`, onClick: () => resolveAndShowSource(r.reply_source_id, r.reply_version_id) }) : null,
                   ]),
-                ])
-              )),
+                ]),
+              ]))),
             ]),
-          ])
-        );
+          ]));
+        }
 
         const diffs = data.payment_comparison.version_differences || [];
         if (diffs.length) {
           payWrap.appendChild(el("h4", { className: "serif-h3 mt-16", textContent: "Version differences (v1 vs v2)" }));
-          payWrap.appendChild(
-            el("div", { className: "table-wrap mt-12" }, [
-              el("table", { className: "data-table" }, [
-                el("thead", {}, [el("tr", {}, ["Field", "v1 Value", "v2 Value", "Citation"].map((h) => el("th", { textContent: h })))]),
-                el("tbody", {}, diffs.map((d) =>
-                  el("tr", {}, [
-                    el("td", { textContent: d.field || d.label || "Not stated" }),
-                    el("td", { textContent: d.v1 || d.previous || "Not stated" }),
-                    el("td", { textContent: d.v2 || d.current || "Not stated" }),
-                    el("td", {}, [
-                      d.source_id
-                        ? el("button", {
-                            type: "button",
-                            className: "btn btn--ghost btn--sm",
-                            textContent: d.source_id,
-                            onClick: () => resolveAndShowSource(d.source_id, d.version_id),
-                          })
-                        : el("span", { className: "muted-text", textContent: "Not stated" }),
-                    ]),
-                  ])
-                )),
-              ]),
-            ])
-          );
+          payWrap.appendChild(el("div", { className: "table-wrap mt-12" }, [
+            el("table", { className: "data-table" }, [
+              el("thead", {}, [el("tr", {}, ["Field", "v1 (Immutable Historical)", "v2 (Current Active)", "Citation"].map((h) => el("th", { textContent: h })))]),
+              el("tbody", {}, diffs.map((d) => el("tr", {}, [
+                el("td", { textContent: d.field }),
+                el("td", { className: "mono", textContent: d.v1 }),
+                el("td", { className: "mono", textContent: d.v2 }),
+                el("td", {}, [d.source_id ? el("button", { type: "button", className: "btn btn--ghost btn--sm", textContent: d.source_id, onClick: () => resolveAndShowSource(d.source_id, d.version_id) }) : el("span", { textContent: "N/A" })]),
+              ]))),
+            ]),
+          ]));
         }
       }
 
       clearNode(claimsWrap);
       if (data.status !== "connected" || !data.claims.length) {
-        claimsWrap.appendChild(
-          buildStateBox(
-            "Claim verification checks awaiting artifact (9 expected)",
-            data.claim_policy.uncertainty_rule,
-            "Pending Artifact",
-            "badge--pending",
-            "pending"
-          )
-        );
+        claimsWrap.appendChild(buildStateBox("Claim verification checks awaiting artifact (9 expected)", data.claim_policy.uncertainty_rule, "Pending Artifact", "badge--pending", "pending"));
       } else {
-        claimsWrap.appendChild(
-          el("div", { className: "table-wrap" }, [
-            el("table", { className: "data-table" }, [
-              el("thead", {}, [
-                el("tr", {}, ["Claim", "Outcome", "Rationale", "Citation"].map((h) => el("th", { textContent: h }))),
-              ]),
-              el("tbody", {}, data.claims.map((c) =>
-                el("tr", {}, [
-                  el("td", { textContent: c.claim || c.claim_text || c.claim_id || "Not stated" }),
-                  el("td", {}, [el("span", { className: `badge ${outcomeBadgeClass(c.outcome || c.verdict)}`, textContent: c.outcome || c.verdict || "Needs Review" })]),
-                  el("td", { textContent: c.rationale || "Not stated" }),
-                  el("td", {}, [
-                    c.source_id
-                      ? el("button", {
-                          type: "button",
-                          className: "btn btn--ghost btn--sm",
-                          textContent: c.source_id,
-                          onClick: () => resolveAndShowSource(c.source_id, c.version_id),
-                        })
-                      : el("span", { className: "muted-text", textContent: "Not stated" }),
-                  ]),
-                ])
-              )),
-            ]),
-          ])
-        );
+        claimsWrap.appendChild(el("div", { className: "table-wrap" }, [
+          el("table", { className: "data-table" }, [
+            el("thead", {}, [el("tr", {}, ["ID", "Claim", "Outcome", "Explanation", "Citation"].map((h) => el("th", { textContent: h })))]),
+            el("tbody", {}, data.claims.map((c) => el("tr", {}, [
+              el("td", { className: "mono", textContent: c.claim_id || "—" }),
+              el("td", {}, [el("div", { textContent: c.claim }), c.counterfactual_of ? el("div", { className: "muted-text", textContent: `Counterfactual of ${c.counterfactual_of}` }) : null]),
+              el("td", {}, [el("span", { className: `badge ${outcomeBadgeClass(c.outcome)}`, textContent: c.outcome })]),
+              el("td", { textContent: c.rationale || "Not stated" }),
+              el("td", {}, [c.source_id ? el("button", { type: "button", className: "btn btn--ghost btn--sm", textContent: `${c.source_id.slice(0, 12)}…`, onClick: () => resolveAndShowSource(c.source_id, c.version_id) }) : el("span", { className: "muted-text", textContent: "Not stated" })]),
+            ]))),
+          ]),
+        ]));
       }
     } catch (err) {
       if (epoch !== state.matterEpoch || isAbortError(err)) return;
       clearNode(payWrap);
-      clearNode(claimsWrap);
       payWrap.appendChild(buildErrorBox("evidence review", err, loadEvidence));
     }
   }
 
   // ------------------------------------------------------------------
-  // Section 5: Meeting Intelligence & Minutes
+  // 5. Meeting Intelligence & Minutes (with inline span highlight!)
   // ------------------------------------------------------------------
+  function highlightTranscriptSpan(spanId) {
+    if (!spanId) return;
+    document.querySelectorAll(".span-item--highlighted").forEach((n) => n.classList.remove("span-item--highlighted"));
+    const target = document.getElementById(`span-${spanId}`);
+    if (!target) return;
+    target.classList.add("span-item--highlighted");
+    target.scrollIntoView({ behavior: "smooth", block: "center" });
+    announce(`Highlighted transcript span ${spanId}.`);
+  }
+
   function renderMinutesCategory(title, items) {
     return el("div", { className: "panel" }, [
-      el("h3", { className: "panel__title", textContent: title }),
+      el("h3", { className: "panel__title", textContent: `${title} (${items.length})` }),
       items.length
-        ? el("ul", { className: "kv-list" }, items.map((item) =>
-            el("li", {}, [
-              el("span", { textContent: item.text || item.summary || item.title || "Not stated" }),
-              item.source_id
-                ? el("button", {
-                    type: "button",
-                    className: "btn btn--ghost btn--sm",
-                    textContent: item.source_id,
-                    onClick: () => resolveAndShowSource(item.source_id, item.version_id),
-                  })
-                : el("span", { className: "muted-text", textContent: item.date || "Not stated" }),
-            ])
-          ))
-        : el("p", { className: "muted-text", textContent: `No ${title.toLowerCase()} recorded.` }),
+        ? el("ul", { className: "kv-list" }, items.map((item) => el("li", {}, [
+            el("div", {}, [
+              el("div", { textContent: item.text || "Not stated" }),
+              item.status_at_meeting_end ? el("div", { className: "muted-text", textContent: `Status at meeting end: ${item.status_at_meeting_end}` }) : null,
+              item.superseding_or_cancelling_span ? el("button", { type: "button", className: "chip-btn mt-12", textContent: `Revised/cancelled by ${item.superseding_or_cancelling_span}`, onClick: () => highlightTranscriptSpan(item.superseding_or_cancelling_span) }) : null,
+            ]),
+            item.span_id ? el("button", { type: "button", className: "btn btn--ghost btn--sm", textContent: item.span_id, onClick: () => highlightTranscriptSpan(item.span_id) }) : el("span", { className: "muted-text", textContent: "N/A" }),
+          ])))
+        : el("p", { className: "muted-text", textContent: `None recorded.` }),
     ]);
   }
 
@@ -980,106 +814,83 @@
 
       const rolesWrap = document.getElementById("meeting-roles-list");
       clearNode(rolesWrap);
-      (data.roles || []).forEach((role) => {
-        rolesWrap.appendChild(el("span", { className: "role-tag", textContent: role }));
-      });
+      (data.roles || []).forEach((role) => rolesWrap.appendChild(el("span", { className: "role-tag", textContent: role })));
 
       clearNode(evalDetail);
       if (data.model_evaluation) {
-        evalDetail.appendChild(
-          el("pre", { className: "passage-block mono", textContent: JSON.stringify(data.model_evaluation, null, 2) })
-        );
+        const me = data.model_evaluation;
+        evalDetail.appendChild(el("ul", { className: "kv-list" }, [
+          ["Model", me.model_id],
+          ["Selected Epoch", String(me.selected_epoch_by_dev_macro_f1)],
+          ["Best Dev Macro-F1", me.best_dev_macro_f1 ? me.best_dev_macro_f1.toFixed(4) : "N/A"],
+          ["Initial Public Macro-F1", me.initial_public_metrics ? me.initial_public_metrics.macro_f1.toFixed(4) : "N/A"],
+          ["Fine-tuned Public Macro-F1", me.finetuned_public_metrics ? me.finetuned_public_metrics.macro_f1.toFixed(4) : "N/A"],
+          ["Client A excluded from training", String(me.client_a_meeting_excluded_from_training)],
+        ].map(([k, v]) => el("li", {}, [el("strong", { textContent: k }), el("span", { className: "mono", textContent: v })]))));
       } else {
-        evalDetail.textContent = "Classifier evaluation metrics are not connected (awaiting Task 10/11 artifacts).";
+        evalDetail.textContent = "Classifier evaluation metrics are not connected.";
       }
 
       clearNode(wrap);
       if (data.status === "restricted_scope") {
-        wrap.appendChild(
-          buildStateBox(
-            "Private meeting isolated to Client A scope",
-            data.message,
-            "Matter Restricted",
-            "badge--info",
-            "restricted"
-          )
-        );
+        wrap.appendChild(buildStateBox("Private meeting isolated to Client A scope", data.message, "Matter Restricted", "badge--info", "restricted"));
         return;
       }
-
       if (data.status !== "connected") {
-        wrap.appendChild(
-          buildStateBox(
-            "Meeting intelligence artifact not connected",
-            data.message,
-            "Pending Artifact",
-            "badge--pending",
-            "pending",
-            data.expected_artifacts
-          )
-        );
+        wrap.appendChild(buildStateBox("Meeting intelligence artifact not connected", data.message, "Pending Artifact", "badge--pending", "pending", data.expected_artifacts));
         return;
       }
 
       const mins = data.minutes || {};
-      wrap.appendChild(
-        el("div", { className: "panel" }, [
-          el("h3", { className: "panel__title", textContent: "Structured Action Items" }),
-          (mins.actions || []).length
-            ? el("div", { className: "table-wrap" }, [
-                el("table", { className: "data-table" }, [
-                  el("thead", {}, [el("tr", {}, ["Action", "Owner", "Deadline", "Status", "Evidence"].map((h) => el("th", { textContent: h })))]),
-                  el("tbody", {}, mins.actions.map((a) =>
-                    el("tr", {}, [
-                      el("td", { textContent: a.text || a.action || "Not stated" }),
-                      el("td", { textContent: a.owner || "Not stated" }),
-                      el("td", { textContent: a.deadline || "Not stated" }),
-                      el("td", { textContent: a.status || "Open" }),
-                      el("td", {}, [
-                        a.source_id
-                          ? el("button", {
-                              type: "button",
-                              className: "btn btn--ghost btn--sm",
-                              textContent: a.source_id,
-                              onClick: () => resolveAndShowSource(a.source_id, a.version_id),
-                            })
-                          : el("span", { className: "muted-text", textContent: "Not stated" }),
-                      ]),
-                    ])
-                  )),
-                ]),
-              ])
-            : el("p", { className: "muted-text", textContent: "No action items recorded in meeting artifact." }),
-        ])
-      );
+      wrap.appendChild(el("div", { className: "panel" }, [
+        el("h3", { className: "panel__title", textContent: `Structured Action Items (${(mins.actions || []).length}) · Meeting Date: ${data.meeting_date || "Not stated"}` }),
+        (mins.actions || []).length
+          ? el("div", { className: "table-wrap" }, [
+              el("table", { className: "data-table" }, [
+                el("thead", {}, [el("tr", {}, ["Action", "Owner", "Deadline", "Status & Revisions", "Span"].map((h) => el("th", { textContent: h })))]),
+                el("tbody", {}, mins.actions.map((a) => el("tr", {}, [
+                  el("td", { textContent: a.text || "Not stated" }),
+                  el("td", { textContent: a.owner || "Not stated" }),
+                  el("td", { textContent: a.deadline || "Not stated" }),
+                  el("td", {}, [
+                    el("span", { className: `badge ${outcomeBadgeClass(a.status_at_meeting_end)}`, textContent: a.status_at_meeting_end || "Open" }),
+                    a.superseding_or_cancelling_span ? el("div", { className: "mt-12" }, [el("button", { type: "button", className: "chip-btn", textContent: `→ ${a.superseding_or_cancelling_span}`, onClick: () => highlightTranscriptSpan(a.superseding_or_cancelling_span) })]) : null,
+                  ]),
+                  el("td", {}, [a.span_id ? el("button", { type: "button", className: "btn btn--ghost btn--sm", textContent: a.span_id, onClick: () => highlightTranscriptSpan(a.span_id) }) : el("span", { textContent: "N/A" })]),
+                ]))),
+              ]),
+            ])
+          : el("p", { className: "muted-text", textContent: "No action items recorded." }),
+      ]));
 
-      wrap.appendChild(
-        el("div", { className: "minutes-grid" }, [
-          renderMinutesCategory("Facts", mins.facts || []),
-          renderMinutesCategory("Discussions", mins.discussions || []),
-          renderMinutesCategory("Decisions", mins.decisions || []),
-          renderMinutesCategory("Required Documents", mins.required_documents || []),
-          renderMinutesCategory("Risks", mins.risks || []),
-          renderMinutesCategory("Dates & Deadlines", mins.dates || []),
-        ])
-      );
+      wrap.appendChild(el("div", { className: "minutes-grid" }, [
+        renderMinutesCategory("Decisions", mins.decisions || []),
+        renderMinutesCategory("Relevant Facts", mins.facts || []),
+        renderMinutesCategory("Document & Evidence Status", mins.required_documents || []),
+        renderMinutesCategory("Recommendations", mins.recommendations || []),
+        renderMinutesCategory("Deadlines", mins.dates || []),
+        renderMinutesCategory("Open Questions", mins.open_questions || []),
+        renderMinutesCategory("Risks", mins.risks || []),
+        renderMinutesCategory("Scheduled Events", mins.scheduled_events || []),
+      ]));
 
       const spans = data.transcript_spans || [];
       if (spans.length) {
-        wrap.appendChild(
-          el("div", { className: "panel mt-16" }, [
-            el("h3", { className: "panel__title", textContent: `Transcript Spans (${spans.length})` }),
-            el("div", { className: "span-list" }, spans.map((sp) =>
-              el("div", { className: "span-item" }, [
-                el("div", { className: "span-item__head" }, [
-                  el("span", { className: "role-tag", textContent: sp.role || "OTHER" }),
-                  el("span", { className: "mono muted-text", textContent: sp.timestamp || sp.span_id || "No timestamp" }),
-                ]),
-                el("div", { textContent: sp.text || "No transcript text." }),
-              ])
-            )),
-          ])
-        );
+        wrap.appendChild(el("div", { className: "panel mt-16" }, [
+          el("h3", { className: "panel__title", textContent: `Client A Transcript & Predicted Roles (${spans.length} spans)` }),
+          el("div", { className: "span-list" }, spans.map((sp) => el("div", { className: "span-item", id: `span-${sp.span_id}` }, [
+            el("div", { className: "span-item__head" }, [
+              el("span", {}, [
+                el("strong", { textContent: sp.speaker || "Speaker" }),
+                " ",
+                el("span", { className: "role-tag", textContent: sp.role || "OTHER" }),
+                sp.confidence ? el("span", { className: "muted-text mono", textContent: ` (${sp.confidence})` }) : null,
+              ]),
+              el("span", { className: "mono muted-text", textContent: `${sp.span_id} · offsets ${sp.offset_start}:${sp.offset_end}` }),
+            ]),
+            el("div", { textContent: sp.text || "" }),
+          ]))),
+        ]));
       }
     } catch (err) {
       if (epoch !== state.matterEpoch || isAbortError(err)) return;
@@ -1089,7 +900,7 @@
   }
 
   // ------------------------------------------------------------------
-  // Section 6: Evaluation & Dependability
+  // 6. Evaluation & Dependability
   // ------------------------------------------------------------------
   async function loadEvaluation() {
     const epoch = state.matterEpoch;
@@ -1099,77 +910,76 @@
       const data = await apiGet("/api/evaluation", { matter: state.matter }, signal);
       if (epoch !== state.matterEpoch) return;
       clearNode(wrap);
-
       if (data.status !== "connected") {
-        wrap.appendChild(
-          buildStateBox(
-            "Task 11 regression & evaluation report not connected",
-            data.reason,
-            "Pending Artifact",
-            "badge--pending",
-            "pending",
-            data.expected_artifacts
-          )
-        );
-
-        wrap.appendChild(
-          el("div", { className: "eval-grid mt-16" }, [
-            el("div", { className: "panel" }, [
-              el("h3", { className: "panel__title", textContent: "Runtime isolation guarantees" }),
-              el("ul", { className: "kv-list" }, [
-                ["Backend matter guard", "Active"],
-                ["public_eval exclusion rule", "Enforced"],
-                ["Client A cached entries", String(data.isolation_checks.cache_counts_by_matter.client_a || 0)],
-                ["Client B cached entries", String(data.isolation_checks.cache_counts_by_matter.client_b || 0)],
-                ["Public cached entries", String(data.isolation_checks.cache_counts_by_matter.public || 0)],
-              ].map(([k, v]) => el("li", {}, [el("strong", { textContent: k }), el("span", { className: "mono", textContent: v })]))),
-            ]),
-            el("div", { className: "panel" }, [
-              el("h3", { className: "panel__title", textContent: "Documented limitations" }),
-              el("ul", { className: "kv-list" }, (data.known_limitations || []).map((l) =>
-                el("li", {}, [el("span", { className: "muted-text", textContent: l })])
-              )),
-            ]),
-          ])
-        );
+        wrap.appendChild(buildStateBox("Task 11 regression & evaluation report not connected", data.reason, "Pending Artifact", "badge--pending", "pending", data.expected_artifacts));
         return;
       }
 
-      const rep = data.report || {};
-      const sections = [
-        ["Retrieval Metrics (Recall@5 / MRR@5)", rep.retrieval_metrics],
-        ["Reranker A/B Comparison", rep.reranker_ab],
-        ["Meeting Classifier Metrics", rep.meeting_classifier_metrics],
-        ["Claim Verification Metrics", rep.claim_verification_metrics],
-        ["Scoped Cache Benchmark", rep.cache_benchmark],
-      ].filter(([, val]) => val !== undefined && val !== null);
+      const r = data.report || {};
+      const gate = r.release_gate || {};
+      wrap.appendChild(el("div", { className: "policy-banner policy-banner--review" }, [
+        el("span", { className: "badge badge--review", textContent: gate.status || "REPORT CONNECTED" }),
+        el("span", { textContent: `Critical failures: ${(gate.critical_failures || []).length} · Claim accuracy: ${gate.claim_accuracy !== undefined ? (gate.claim_accuracy * 100).toFixed(1) + "%" : "N/A"} (${gate.claim_false_acceptances ?? "N/A"} false acceptances) · Meeting Macro-F1: ${gate.meeting_public_macro_f1 ? gate.meeting_public_macro_f1.toFixed(4) : "N/A"}` }),
+      ]));
 
-      if (sections.length) {
-        wrap.appendChild(
-          el("div", { className: "eval-grid" }, sections.map(([label, val]) =>
-            el("div", { className: "panel" }, [
-              el("h3", { className: "panel__title", textContent: label }),
-              typeof val === "object"
-                ? el("ul", { className: "kv-list" }, Object.entries(val).map(([k, v]) =>
-                    el("li", {}, [
-                      el("strong", { textContent: k }),
-                      el("span", { className: "mono", textContent: typeof v === "object" ? JSON.stringify(v) : String(v) }),
-                    ])
-                  ))
-                : el("p", { textContent: String(val) }),
-            ])
-          ))
-        );
+      const grid = el("div", { className: "eval-grid" }, [
+        el("div", { className: "panel" }, [
+          el("h3", { className: "panel__title", textContent: "Retrieval Recall@5 (Exported Evaluation)" }),
+          el("ul", { className: "kv-list" }, (r.retrieval_summary || []).map((row) => el("li", {}, [
+            el("strong", { textContent: row.method }),
+            el("span", { className: "mono", textContent: `Recall@5=${row.mean_recall_at_5} (n=${row.evaluated_queries})` }),
+          ]))),
+        ]),
+        el("div", { className: "panel" }, [
+          el("h3", { className: "panel__title", textContent: "Reranker A/B Comparison (MRR@5)" }),
+          el("ul", { className: "kv-list" }, (r.reranker_public_summary || []).map((row) => el("li", {}, [
+            el("strong", { textContent: row.method }),
+            el("span", { className: "mono", textContent: `MRR@5=${Number(row.mean_mrr_at_5).toFixed(4)}` }),
+          ]))),
+        ]),
+        el("div", { className: "panel" }, [
+          el("h3", { className: "panel__title", textContent: "Claim Verification (9 Cases)" }),
+          el("ul", { className: "kv-list" }, [
+            ["Accuracy (Needs Review ≠ correct)", r.claim_metrics ? `${(r.claim_metrics.accuracy * 100).toFixed(1)}%` : "N/A"],
+            ["False acceptances", r.claim_metrics ? String(r.claim_metrics.false_acceptances) : "N/A"],
+            ["Supported / Unsupported / Needs Review", r.claim_metrics ? JSON.stringify(r.claim_metrics.decision_counts) : "N/A"],
+          ].map(([k, v]) => el("li", {}, [el("strong", { textContent: k }), el("span", { className: "mono", textContent: v })]))),
+        ]),
+        el("div", { className: "panel" }, [
+          el("h3", { className: "panel__title", textContent: "Kaggle Cache Benchmark (Scoped)" }),
+          el("p", { className: "muted-text", textContent: r.cache_benchmark_scope_note || "" }),
+          r.cache_benchmark ? el("ul", { className: "kv-list mt-12" }, [
+            ["Uncached mean (Kaggle)", `${r.cache_benchmark.uncached_mean_seconds.toFixed(3)} s`],
+            ["Warm disk-cache mean (Kaggle)", `${r.cache_benchmark.warm_cache_mean_seconds.toFixed(5)} s`],
+            ["Top-20 rankings identical", String(r.cache_benchmark.top20_rankings_identical)],
+          ].map(([k, v]) => el("li", {}, [el("strong", { textContent: k }), el("span", { className: "mono", textContent: v })]))) : null,
+        ]),
+      ]);
+      wrap.appendChild(grid);
+
+      if (Array.isArray(r.meeting_finetuned_per_class) && r.meeting_finetuned_per_class.length) {
+        wrap.appendChild(el("details", { className: "disclosure" }, [
+          el("summary", { textContent: "Meeting classifier per-class metrics (public_eval, fine-tuned)" }),
+          el("div", { className: "disclosure__body" }, [
+            el("div", { className: "table-wrap" }, [
+              el("table", { className: "data-table" }, [
+                el("thead", {}, [el("tr", {}, Object.keys(r.meeting_finetuned_per_class[0]).map((h) => el("th", { textContent: h })))]),
+                el("tbody", {}, r.meeting_finetuned_per_class.map((row) => el("tr", {}, Object.values(row).map((v) => el("td", { className: "mono", textContent: String(v) }))))),
+              ]),
+            ]),
+          ]),
+        ]));
       }
 
-      wrap.appendChild(
-        el("details", { className: "disclosure" }, [
-          el("summary", { textContent: "Raw connected Task 11 evaluation report JSON" }),
-          el("div", { className: "disclosure__body" }, [
-            el("pre", { className: "passage-block mono", textContent: JSON.stringify(rep, null, 2) }),
+      wrap.appendChild(el("details", { className: "disclosure" }, [
+        el("summary", { textContent: "Manual review items & package validation notes" }),
+        el("div", { className: "disclosure__body" }, [
+          el("ul", { className: "kv-list" }, [
+            ...(gate.manual_review_items || []).map((m) => el("li", {}, [el("span", { textContent: m })])),
+            el("li", {}, [el("strong", { textContent: "Original Task 12 freeze report found" }), el("span", { className: "mono", textContent: String((r.package_validation || {}).original_task12_freeze_report_found) })]),
           ]),
-        ])
-      );
+        ]),
+      ]));
     } catch (err) {
       if (epoch !== state.matterEpoch || isAbortError(err)) return;
       clearNode(wrap);
@@ -1178,7 +988,7 @@
   }
 
   // ------------------------------------------------------------------
-  // Section 7: Sources & Audit Trail
+  // 7. Sources & Audit Trail
   // ------------------------------------------------------------------
   async function loadSources() {
     const epoch = state.matterEpoch;
@@ -1186,95 +996,45 @@
     const wrap = document.getElementById("sources-container");
     const auditBody = document.getElementById("audit-tbody");
     try {
-      const data = await apiGet("/api/sources", {
-        matter: state.matter,
-        q: document.getElementById("src-search").value.trim(),
-        offset: state.sourcesOffset,
-        limit: state.sourcesLimit,
-      }, signal);
+      const data = await apiGet("/api/sources", { matter: state.matter, q: document.getElementById("src-search").value.trim(), offset: state.sourcesOffset, limit: state.sourcesLimit }, signal);
       if (epoch !== state.matterEpoch) return;
-
       clearNode(wrap);
       if (data.status !== "connected") {
-        wrap.appendChild(
-          buildStateBox(
-            "Task 9 unified evidence registry not connected",
-            data.reason,
-            "Pending Artifact",
-            "badge--pending",
-            "pending",
-            data.expected_artifacts
-          )
-        );
+        wrap.appendChild(buildStateBox("Task 9 unified evidence registry not connected", data.reason, "Pending Artifact", "badge--pending", "pending", data.expected_artifacts));
       } else if (!data.sources.length) {
         wrap.appendChild(buildStateBox("No authorized sources matched", "Try another search query.", "0 matches", "badge--info", ""));
       } else {
-        wrap.appendChild(
-          el("div", { className: "table-wrap" }, [
-            el("table", { className: "data-table" }, [
-              el("thead", {}, [el("tr", {}, ["Source ID", "Matter", "Document", "Version", "Locator", "Inspect"].map((h) => el("th", { textContent: h })))]),
-              el("tbody", {}, data.sources.map((s) =>
-                el("tr", {}, [
-                  el("td", { className: "mono", textContent: s.source_id || s.id || "N/A" }),
-                  el("td", { className: "mono", textContent: s.matter_id || s.matter || "public" }),
-                  el("td", { className: "mono", textContent: s.document_id || "N/A" }),
-                  el("td", { className: "mono", textContent: s.version_id || s.version || "N/A" }),
-                  el("td", { textContent: s.locator || s.page || s.span || "N/A" }),
-                  el("td", {}, [
-                    el("button", {
-                      type: "button",
-                      className: "btn btn--secondary btn--sm",
-                      textContent: "Open",
-                      onClick: () => resolveAndShowSource(s.source_id || s.id, s.version_id || s.version),
-                    }),
-                  ]),
-                ])
-              )),
-            ]),
-          ])
-        );
-        wrap.appendChild(
-          el("div", { className: "pagination-row" }, [
-            el("span", { textContent: `Showing ${data.offset + 1}–${Math.min(data.offset + data.sources.length, data.total)} of ${data.total}` }),
-            el("div", { className: "flex-gap-8" }, [
-              el("button", {
-                type: "button",
-                className: "btn btn--secondary btn--sm",
-                disabled: data.offset <= 0,
-                textContent: "Previous",
-                onClick: () => { state.sourcesOffset = Math.max(0, state.sourcesOffset - state.sourcesLimit); loadSources(); },
-              }),
-              el("button", {
-                type: "button",
-                className: "btn btn--secondary btn--sm",
-                disabled: data.offset + data.sources.length >= data.total,
-                textContent: "Next",
-                onClick: () => { state.sourcesOffset += state.sourcesLimit; loadSources(); },
-              }),
-            ]),
-          ])
-        );
+        wrap.appendChild(el("div", { className: "table-wrap" }, [
+          el("table", { className: "data-table" }, [
+            el("thead", {}, [el("tr", {}, ["Evidence / Source ID", "Matter", "Document", "Version", "Locator", "Inspect"].map((h) => el("th", { textContent: h })))]),
+            el("tbody", {}, data.sources.map((s) => el("tr", {}, [
+              el("td", { className: "mono", textContent: s.source_id || "N/A" }),
+              el("td", { className: "mono", textContent: s.matter_id || "public" }),
+              el("td", { className: "mono", textContent: s.document_id || "N/A" }),
+              el("td", { className: "mono", textContent: s.version_id || "N/A" }),
+              el("td", { textContent: s.locator || "N/A" }),
+              el("td", {}, [el("button", { type: "button", className: "btn btn--secondary btn--sm", textContent: "Open", onClick: () => resolveAndShowSource(s.source_id, s.version_id) })]),
+            ]))),
+          ]),
+        ]));
+        wrap.appendChild(el("div", { className: "pagination-row" }, [
+          el("span", { textContent: `Showing ${data.offset + 1}–${Math.min(data.offset + data.sources.length, data.total)} of ${data.total.toLocaleString()}` }),
+          el("div", { className: "flex-gap-8" }, [
+            el("button", { type: "button", className: "btn btn--secondary btn--sm", disabled: data.offset <= 0, textContent: "Previous", onClick: () => { state.sourcesOffset = Math.max(0, state.sourcesOffset - state.sourcesLimit); loadSources(); } }),
+            el("button", { type: "button", className: "btn btn--secondary btn--sm", disabled: data.offset + data.sources.length >= data.total, textContent: "Next", onClick: () => { state.sourcesOffset += state.sourcesLimit; loadSources(); } }),
+          ]),
+        ]));
       }
-
       clearNode(auditBody);
       const rows = data.audit_log || [];
-      if (!rows.length) {
-        auditBody.appendChild(
-          el("tr", {}, [el("td", { colSpan: "5", className: "muted-text", textContent: "No scoped audit events recorded yet." })])
-        );
-      } else {
-        rows.forEach((entry) => {
-          auditBody.appendChild(
-            el("tr", {}, [
-              el("td", { className: "mono", textContent: entry.timestamp }),
-              el("td", { className: "mono", textContent: entry.matter_id }),
-              el("td", { textContent: entry.action }),
-              el("td", { className: "mono", textContent: entry.target }),
-              el("td", { textContent: entry.detail }),
-            ])
-          );
-        });
-      }
+      if (!rows.length) auditBody.appendChild(el("tr", {}, [el("td", { colSpan: "5", className: "muted-text", textContent: "No scoped audit events recorded yet." })]));
+      else rows.forEach((entry) => auditBody.appendChild(el("tr", {}, [
+        el("td", { className: "mono", textContent: entry.timestamp }),
+        el("td", { className: "mono", textContent: entry.matter_id }),
+        el("td", { textContent: entry.action }),
+        el("td", { className: "mono", textContent: entry.target }),
+        el("td", { textContent: entry.detail }),
+      ])));
     } catch (err) {
       if (epoch !== state.matterEpoch || isAbortError(err)) return;
       clearNode(wrap);
@@ -1286,10 +1046,7 @@
     showSourceFeedback("Preparing scoped audit export…");
     try {
       const res = await fetch(`/api/export/audit?matter=${encodeURIComponent(state.matter)}`);
-      if (!res.ok) {
-        const body = await res.json().catch(() => ({}));
-        throw new Error(body.error || `Export failed (${res.status})`);
-      }
+      if (!res.ok) throw new Error(`Export failed (${res.status})`);
       const blob = await res.blob();
       const url = URL.createObjectURL(blob);
       const link = document.createElement("a");
@@ -1307,135 +1064,72 @@
 
   async function loadWorkspaceData() {
     if (!state.matterController) state.matterController = new AbortController();
-    await Promise.allSettled([
-      loadOverview(),
-      loadDocuments(),
-      loadEvidence(),
-      loadMeetings(),
-      loadEvaluation(),
-      loadSources(),
-    ]);
+    await Promise.allSettled([loadOverview(), loadDocuments(), loadEvidence(), loadMeetings(), loadEvaluation(), loadSources()]);
   }
 
-  // ------------------------------------------------------------------
-  // Scrollspy for sticky anchor navigation
-  // ------------------------------------------------------------------
   function initScrollSpy() {
     const links = Array.from(document.querySelectorAll(".anchor-link"));
     const sections = links.map((a) => document.getElementById(a.dataset.section)).filter(Boolean);
     if (!("IntersectionObserver" in window) || !sections.length) return;
-
-    const observer = new IntersectionObserver(
-      (entries) => {
-        if (state.page !== "workspace") return;
-        const visible = entries.filter((en) => en.isIntersecting).sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top);
-        if (!visible.length) return;
-        setActiveAnchor(visible[0].target.id);
-      },
-      { rootMargin: "-130px 0px -55% 0px", threshold: 0.01 }
-    );
+    const observer = new IntersectionObserver((entries) => {
+      if (state.page !== "workspace") return;
+      const visible = entries.filter((en) => en.isIntersecting).sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top);
+      if (visible.length) setActiveAnchor(visible[0].target.id);
+    }, { rootMargin: "-130px 0px -55% 0px", threshold: 0.01 });
     sections.forEach((sec) => observer.observe(sec));
   }
 
-  // ------------------------------------------------------------------
-  // Event bindings
-  // ------------------------------------------------------------------
   function bindEvents() {
-    document.querySelectorAll('[data-action="enter-workspace"]').forEach((btn) => {
-      btn.addEventListener("click", () => showPage("workspace", "overview"));
-    });
-    document.querySelectorAll('[data-action="back-welcome"]').forEach((btn) => {
-      btn.addEventListener("click", () => showPage("welcome"));
-    });
-
+    document.querySelectorAll('[data-action="enter-workspace"]').forEach((btn) => btn.addEventListener("click", () => showPage("workspace", "overview")));
+    document.querySelectorAll('[data-action="back-welcome"]').forEach((btn) => btn.addEventListener("click", () => showPage("welcome")));
     document.querySelectorAll(".anchor-link").forEach((link) => {
       link.addEventListener("click", (e) => {
         const secId = link.dataset.section;
         if (!secId) return;
         e.preventDefault();
         setActiveAnchor(secId);
-        if (window.location.hash !== `#${secId}`) {
-          window.history.pushState({ page: "workspace", section: secId }, "", `#${secId}`);
-        }
+        if (window.location.hash !== `#${secId}`) window.history.pushState({ page: "workspace", section: secId }, "", `#${secId}`);
         const target = document.getElementById(secId);
         if (target) target.scrollIntoView({ behavior: "smooth" });
       });
     });
-
     window.addEventListener("hashchange", () => {
-      const route = parseRouteFromLocation();
-      const skipReload = route.page === "workspace" && state.page === "workspace";
-      showPage(route.page, route.section, { updateHash: false, skipReload });
+      const r = parseRouteFromLocation();
+      showPage(r.page, r.section, { updateHash: false, skipReload: r.page === "workspace" && state.page === "workspace" });
     });
-
     window.addEventListener("popstate", () => {
-      const route = parseRouteFromLocation();
-      const skipReload = route.page === "workspace" && state.page === "workspace";
-      showPage(route.page, route.section, { updateHash: false, skipReload });
+      const r = parseRouteFromLocation();
+      showPage(r.page, r.section, { updateHash: false, skipReload: r.page === "workspace" && state.page === "workspace" });
     });
-
     document.getElementById("matter-selector").addEventListener("change", (e) => {
       state.matter = e.target.value;
       clearMatterSpecificUI();
       announce(`Switched active matter to ${e.target.options[e.target.selectedIndex].text}. Cleared previous client-specific state.`);
       loadWorkspaceData();
     });
-
     document.getElementById("doc-filter-apply").addEventListener("click", loadDocuments);
     document.getElementById("doc-filter-reset").addEventListener("click", () => {
-      document.getElementById("doc-filter-q").value = "";
-      document.getElementById("doc-filter-type").value = "";
-      document.getElementById("doc-filter-lang").value = "";
-      document.getElementById("doc-filter-version").value = "";
+      ["doc-filter-q", "doc-filter-type", "doc-filter-lang", "doc-filter-version"].forEach((id) => { document.getElementById(id).value = ""; });
       loadDocuments();
     });
-    document.getElementById("doc-filter-q").addEventListener("keydown", (e) => {
-      if (e.key === "Enter") { e.preventDefault(); loadDocuments(); }
-    });
-    ["doc-filter-type", "doc-filter-lang", "doc-filter-version"].forEach((id) => {
-      document.getElementById(id).addEventListener("change", loadDocuments);
-    });
-
+    document.getElementById("doc-filter-q").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); loadDocuments(); } });
+    ["doc-filter-type", "doc-filter-lang", "doc-filter-version"].forEach((id) => document.getElementById(id).addEventListener("change", loadDocuments));
     document.getElementById("research-form").addEventListener("submit", executeResearch);
-    document.querySelectorAll(".chip-btn").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        document.getElementById("research-query").value = btn.dataset.query || "";
-        executeResearch();
-      });
-    });
-
+    document.querySelectorAll(".chip-btn").forEach((btn) => btn.addEventListener("click", () => {
+      document.getElementById("research-query").value = btn.dataset.query || "";
+      executeResearch();
+    }));
     document.getElementById("ev-version-select").addEventListener("change", loadEvidence);
-
-    document.getElementById("src-search-btn").addEventListener("click", () => {
-      state.sourcesOffset = 0;
-      loadSources();
-    });
-    document.getElementById("src-search").addEventListener("keydown", (e) => {
-      if (e.key === "Enter") {
-        e.preventDefault();
-        state.sourcesOffset = 0;
-        loadSources();
-      }
-    });
-    document.getElementById("src-resolve-btn").addEventListener("click", () => {
-      resolveAndShowSource(document.getElementById("src-resolve-id").value);
-    });
-    document.getElementById("src-resolve-id").addEventListener("keydown", (e) => {
-      if (e.key === "Enter") {
-        e.preventDefault();
-        resolveAndShowSource(document.getElementById("src-resolve-id").value);
-      }
-    });
+    document.getElementById("src-search-btn").addEventListener("click", () => { state.sourcesOffset = 0; loadSources(); });
+    document.getElementById("src-search").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); state.sourcesOffset = 0; loadSources(); } });
+    document.getElementById("src-resolve-btn").addEventListener("click", () => resolveAndShowSource(document.getElementById("src-resolve-id").value));
+    document.getElementById("src-resolve-id").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); resolveAndShowSource(document.getElementById("src-resolve-id").value); } });
     document.getElementById("src-export-btn").addEventListener("click", exportAuditJson);
-
     document.getElementById("drawer-close").addEventListener("click", closeDrawer);
     document.getElementById("drawer-backdrop").addEventListener("click", closeDrawer);
     document.addEventListener("keydown", (e) => {
-      if (e.key === "Escape" && !document.getElementById("detail-drawer").hidden) {
-        closeDrawer();
-      } else {
-        trapDrawerFocus(e);
-      }
+      if (e.key === "Escape" && !document.getElementById("detail-drawer").hidden) closeDrawer();
+      else trapDrawerFocus(e);
     });
   }
 
@@ -1444,8 +1138,6 @@
     initScrollSpy();
     loadSystemStatus();
     const initial = parseRouteFromLocation();
-    if (initial.page === "workspace") {
-      showPage("workspace", initial.section, { updateHash: false, instant: true });
-    }
+    if (initial.page === "workspace") showPage("workspace", initial.section, { updateHash: false, instant: true });
   });
 })();

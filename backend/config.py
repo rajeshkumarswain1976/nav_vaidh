@@ -1,7 +1,8 @@
 """Configuration loader for VAIDH.
 
 Supports environment variables and an optional local `.env` file without
-requiring external dependencies. Never hardcodes Kaggle or remote paths.
+requiring external dependencies. Defaults `VAIDH_ARTIFACT_ROOT` to
+`backend_data/VAIDH_APP_DATA/` when present. Never hardcodes Kaggle paths.
 """
 
 from __future__ import annotations
@@ -45,6 +46,9 @@ class AppConfig:
     port: int
     default_matter: str
     default_reranker_config: str
+    jev_enabled: bool
+    jev_api_key: str
+    jev_endpoint: str
 
 
 def load_config(
@@ -74,9 +78,13 @@ def load_config(
         artifact_root: Optional[Path] = candidate
         configured = True
     else:
-        default_dir = PROJECT_ROOT / "artifacts"
-        if default_dir.is_dir():
-            artifact_root = default_dir.resolve()
+        preferred = PROJECT_ROOT / "backend_data" / "VAIDH_APP_DATA"
+        fallback = PROJECT_ROOT / "artifacts"
+        if preferred.is_dir():
+            artifact_root = preferred.resolve()
+            configured = True
+        elif fallback.is_dir():
+            artifact_root = fallback.resolve()
             configured = True
         else:
             artifact_root = None
@@ -94,6 +102,9 @@ def load_config(
         default_matter = "client_a"
 
     reranker_cfg = get_setting("VAIDH_DEFAULT_RERANKER", "A_all_negatives")
+    jev_enabled = get_setting("JEV_ENABLED", "false").lower() in ("1", "true", "yes")
+    jev_api_key = get_setting("JEV_API_KEY", "")
+    jev_endpoint = get_setting("JEV_ENDPOINT", "")
 
     return AppConfig(
         project_root=PROJECT_ROOT,
@@ -105,4 +116,7 @@ def load_config(
         port=port,
         default_matter=default_matter,
         default_reranker_config=reranker_cfg,
+        jev_enabled=jev_enabled,
+        jev_api_key=jev_api_key,
+        jev_endpoint=jev_endpoint,
     )
