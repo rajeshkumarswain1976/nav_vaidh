@@ -231,6 +231,7 @@ class HandoffBundle:
             "ocr_cer_report": self.ocr_cer_report,
             "duplicate_report": self.duplicate_report,
             "reranker_validation_selection": _read_csv(self.root / "training/reranker_validation_model_selection.csv"),
+            "reranker_pair_validation": _read_json(self.root / "training/reranker_pair_validation_report.json"),
             "reranker_final_report": _read_json(self.root / "training/reranker_final_report.json"),
             "package_validation": self.package_validation,
         }

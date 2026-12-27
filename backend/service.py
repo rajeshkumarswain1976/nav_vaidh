@@ -1155,14 +1155,45 @@ class VaidhService:
             claims_formatted = []
             for c in self.bundle.matter_a_claims:
                 ref = c.get("evidence_ref") or {}
+                cid = str(c.get("claim_id") or "")
+                decision_raw = str(c.get("decision") or "needs review").lower()
+                reason_raw = str(c.get("reason") or "Not stated")
+                source_found = bool(ref.get("source_id"))
+                if decision_raw == "needs review":
+                    if "source_record_not_found" in reason_raw:
+                        if cid == "C07":
+                            next_action = (
+                                "Verify source provenance and matter permissions. "
+                                "Note: C07 is designed to test cross-matter isolation, but the recorded outcome is "
+                                "source_record_not_found — not a confirmed access block without explicit audit proof."
+                            )
+                        else:
+                            next_action = (
+                                "Locate or supply the missing source record before re-evaluating. "
+                                "Do not assume the claim is Unsupported from a missing record alone."
+                            )
+                    elif source_found:
+                        next_action = (
+                            "Human legal reviewer must read the resolved passage in context to determine "
+                            "whether it supports or contradicts the claim."
+                        )
+                    else:
+                        next_action = "Inspect claim evidence and record permissions manually."
+                elif decision_raw == "supported":
+                    next_action = "Assertion matches cited source qualifiers; confirm independently before relying as fact."
+                else:
+                    next_action = "Verify whether an alternative or newer version record addresses the discrepancy."
+
                 claims_formatted.append(
                     {
-                        "claim_id": c.get("claim_id"),
-                        "claim": c.get("claim") or c.get("claim_id"),
-                        "outcome": str(c.get("decision") or "Needs Review").title(),
-                        "rationale": c.get("reason") or "Not stated",
+                        "claim_id": cid,
+                        "claim": c.get("claim") or cid,
+                        "outcome": decision_raw.title(),
+                        "rationale": reason_raw,
                         "source_id": ref.get("source_id") or "",
                         "version_id": ref.get("version_id") or "",
+                        "source_found_and_resolved": source_found,
+                        "next_review_action": next_action,
                         "evidence_text": c.get("evidence_text") or "",
                         "counterfactual_of": c.get("counterfactual_of"),
                     }
@@ -1373,6 +1404,7 @@ class VaidhService:
                     "release_gate": r.get("release_gate"),
                     "retrieval_summary": r.get("retrieval_summary"),
                     "reranker_public_summary": r.get("reranker_public_summary"),
+                    "reranker_pair_validation": r.get("reranker_pair_validation"),
                     "graph_summary": r.get("graph_summary"),
                     "claim_metrics": r.get("claim_metrics"),
                     "meeting_classifier_report": r.get("meeting_classifier_report"),

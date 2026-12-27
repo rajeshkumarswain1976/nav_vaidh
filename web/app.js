@@ -754,18 +754,63 @@
       if (data.status !== "connected" || !data.claims.length) {
         claimsWrap.appendChild(buildStateBox("Claim verification checks awaiting artifact (9 expected)", data.claim_policy.uncertainty_rule, "Pending Artifact", "badge--pending", "pending"));
       } else {
-        claimsWrap.appendChild(el("div", { className: "table-wrap" }, [
+        // Explicit evidence-interpretation distinctions
+        claimsWrap.appendChild(el("div", { className: "evidence-distinctions" }, [
+          el("div", {}, [el("strong", { textContent: "Assertion ≠ Court Finding: " }), el("span", { textContent: "A party document records that party's assertion, not a judicial finding." })]),
+          el("div", {}, [el("strong", { textContent: "Supported ≠ Payment Proven: " }), el("span", { textContent: "A cited passage supporting an assertion does not prove the asserted payment actually occurred." })]),
+          el("div", {}, [el("strong", { textContent: "Response Version Dates: " }), el("span", { textContent: "Client A response v1 states 28 March 2026; corrected active response v2 states 30 March 2026." })]),
+          el("div", {}, [el("strong", { textContent: "Missing Petition Date: " }), el("span", { textContent: "The petition payment receipt date remains missing / Not stated (15 March 2026 is an invoice due date)." })]),
+        ]));
+
+        // Compact benchmark summary bar directly from claim_metrics.json
+        const cm = data.claim_metrics;
+        if (cm) {
+          const dc = cm.decision_counts || {};
+          const accPct = (cm.accuracy * 100).toFixed(2);
+          const correctNum = Math.round(cm.accuracy * cm.cases);
+          claimsWrap.appendChild(el("div", { className: "policy-banner policy-banner--review mt-12" }, [
+            el("span", { className: "badge badge--info", textContent: `Benchmark: ${accPct}% (${correctNum}/${cm.cases})` }),
+            el("span", { textContent: `False acceptances: ${cm.false_acceptances} · Supported: ${dc.supported ?? 0}/${cm.cases} · Unsupported: ${dc.unsupported ?? 0}/${cm.cases} · Needs Review: ${dc["needs review"] ?? 0}/${cm.cases} (undecided abstention; counted separately and not counted as correct for accuracy).` }),
+          ]));
+        }
+
+        claimsWrap.appendChild(el("div", { className: "table-wrap mt-12" }, [
           el("table", { className: "data-table" }, [
-            el("thead", {}, [el("tr", {}, ["ID", "Claim", "Outcome", "Explanation", "Citation"].map((h) => el("th", { textContent: h })))]),
+            el("thead", {}, [el("tr", {}, ["ID", "Claim", "Outcome", "Source Found", "Explanation", "Citation"].map((h) => el("th", { textContent: h })))]),
             el("tbody", {}, data.claims.map((c) => el("tr", {}, [
               el("td", { className: "mono", textContent: c.claim_id || "—" }),
               el("td", {}, [el("div", { textContent: c.claim }), c.counterfactual_of ? el("div", { className: "muted-text", textContent: `Counterfactual of ${c.counterfactual_of}` }) : null]),
               el("td", {}, [el("span", { className: `badge ${outcomeBadgeClass(c.outcome)}`, textContent: c.outcome })]),
+              el("td", {}, [el("span", { className: `badge ${c.source_found_and_resolved ? "badge--supported" : "badge--review"}`, textContent: c.source_found_and_resolved ? "Yes" : "No" })]),
               el("td", { textContent: c.rationale || "Not stated" }),
-              el("td", {}, [c.source_id ? el("button", { type: "button", className: "btn btn--ghost btn--sm", textContent: `${c.source_id.slice(0, 12)}…`, onClick: () => resolveAndShowSource(c.source_id, c.version_id) }) : el("span", { className: "muted-text", textContent: "Not stated" })]),
+              el("td", {}, [c.source_id ? el("button", { type: "button", className: "btn btn--ghost btn--sm", textContent: `${c.source_id} (${c.version_id || "v1"})`, onClick: () => resolveAndShowSource(c.source_id, c.version_id) }) : el("span", { className: "muted-text", textContent: "Not available" })]),
             ]))),
           ]),
         ]));
+
+        // Dedicated Needs Review detail cards (C07-C09)
+        const nrClaims = data.claims.filter((c) => String(c.outcome || "").toLowerCase() === "needs review");
+        if (nrClaims.length) {
+          claimsWrap.appendChild(el("h4", { className: "serif-h3 mt-20", textContent: `Needs Review — Abstention Details (${nrClaims.length} of ${data.claims.length})` }));
+          claimsWrap.appendChild(el("p", { className: "muted-text", textContent: "Needs Review means the checker abstained because it could not establish a reliable conclusion from available evidence. It does not mean Unsupported." }));
+          claimsWrap.appendChild(el("div", { className: "needs-review-grid" }, nrClaims.map((c) => el("article", { className: "nr-card" }, [
+            el("div", { className: "nr-card__head" }, [
+              el("strong", { textContent: `${c.claim_id}: ${c.claim}` }),
+              el("span", { className: "badge badge--review", textContent: "Needs Review" }),
+            ]),
+            el("div", {}, [el("strong", { textContent: "Exact reason for abstention: " }), el("span", { textContent: c.rationale })]),
+            el("div", { className: "nr-card__meta" }, [
+              el("div", {}, [el("strong", { textContent: "Source found & resolved: " }), el("span", { textContent: c.source_found_and_resolved ? "Yes (passage accessible)" : "No (source_record_not_found)" })]),
+              el("div", {}, [
+                el("strong", { textContent: "Citation: " }),
+                c.source_id
+                  ? el("button", { type: "button", className: "btn btn--ghost btn--sm", textContent: `${c.source_id} (${c.version_id || "v1"})`, onClick: () => resolveAndShowSource(c.source_id, c.version_id) })
+                  : el("span", { textContent: "Not available" }),
+              ]),
+            ]),
+            el("div", { className: "mt-12" }, [el("strong", { textContent: "Next action for human review: " }), el("span", { textContent: c.next_review_action || "Inspect manually." })]),
+          ]))));
+        }
       }
     } catch (err) {
       if (epoch !== state.matterEpoch || isAbortError(err)) return;
@@ -917,9 +962,39 @@
 
       const r = data.report || {};
       const gate = r.release_gate || {};
+      const rpv = r.reranker_pair_validation || {};
+      const cm = r.claim_metrics || {};
+      const dc = cm.decision_counts || {};
+      const claimAccPct = cm.accuracy !== undefined ? `${(cm.accuracy * 100).toFixed(2)}%` : "N/A";
+      const claimCorrectNum = (cm.accuracy !== undefined && cm.cases) ? Math.round(cm.accuracy * cm.cases) : null;
+
       wrap.appendChild(el("div", { className: "policy-banner policy-banner--review" }, [
         el("span", { className: "badge badge--review", textContent: gate.status || "REPORT CONNECTED" }),
-        el("span", { textContent: `Critical failures: ${(gate.critical_failures || []).length} · Claim accuracy: ${gate.claim_accuracy !== undefined ? (gate.claim_accuracy * 100).toFixed(1) + "%" : "N/A"} (${gate.claim_false_acceptances ?? "N/A"} false acceptances) · Meeting Macro-F1: ${gate.meeting_public_macro_f1 ? gate.meeting_public_macro_f1.toFixed(4) : "N/A"}` }),
+        el("span", { textContent: `Critical failures: ${(gate.critical_failures || []).length} · Payment-claim accuracy: ${claimAccPct} (${cm.false_acceptances ?? "N/A"} false acceptances; ${dc["needs review"] ?? 0}/${cm.cases ?? 9} Needs Review) · Meeting Macro-F1: ${gate.meeting_public_macro_f1 ? gate.meeting_public_macro_f1.toFixed(4) : "N/A"}` }),
+      ]));
+
+      // Clear separation: Cell 48 Reranker Training Data Validation vs C01-C09 Payment Claim Verification
+      wrap.appendChild(el("div", { className: "distinction-grid" }, [
+        el("div", { className: "panel panel--accent-navy" }, [
+          el("div", { className: "panel__eyebrow", textContent: "Training Data Quality Gate" }),
+          el("h3", { className: "panel__title", textContent: "Reranker Training Data Validation — Cell 48" }),
+          el("ul", { className: "distinction-list" }, [
+            el("li", { textContent: "Validates the reviewed question–passage CSV used for reranker training (not payment claims)." }),
+            el("li", { textContent: "Checks relevance labels, review status, reasons, exact source text, document IDs, character offsets, duplicate pairs, and train/validation family separation." }),
+            el("li", { textContent: `Recorded check: ${rpv.checked_pair_rows ?? "N/A"} pair rows (${rpv.positive_pairs ?? "N/A"} pos / ${rpv.negative_pairs ?? "N/A"} neg), family overlap: ${rpv.training_validation_family_overlap === false ? "none" : String(rpv.training_validation_family_overlap)}, offsets verified: ${String(rpv.source_text_and_offsets_verified)}.` }),
+            el("li", {}, [el("strong", { textContent: "Important: " }), el("span", { textContent: "Passing Cell 48 does NOT mean that the nine payment claims (C01–C09) have been verified." })]),
+          ]),
+        ]),
+        el("div", { className: "panel panel--accent-navy" }, [
+          el("div", { className: "panel__eyebrow", textContent: "Separate Evidentiary Evaluation" }),
+          el("h3", { className: "panel__title", textContent: "Payment Claim Verification — C01–C09" }),
+          el("ul", { className: "distinction-list" }, [
+            el("li", { textContent: "A separate evaluation of nine supplied Client A claims against their cited evidence." }),
+            el("li", { textContent: "Produces Supported, Unsupported, or Needs Review." }),
+            el("li", { textContent: "Needs Review is an abstention state — the system cannot establish a sufficiently reliable conclusion from available evidence." }),
+            el("li", {}, [el("strong", { textContent: "Important: " }), el("span", { textContent: "Needs Review must not automatically be interpreted as Unsupported, and is not counted as correct for accuracy." })]),
+          ]),
+        ]),
       ]));
 
       const grid = el("div", { className: "eval-grid" }, [
@@ -938,11 +1013,13 @@
           ]))),
         ]),
         el("div", { className: "panel" }, [
-          el("h3", { className: "panel__title", textContent: "Claim Verification (9 Cases)" }),
+          el("h3", { className: "panel__title", textContent: "Payment Claim Verification Benchmark (C01–C09)" }),
           el("ul", { className: "kv-list" }, [
-            ["Accuracy (Needs Review ≠ correct)", r.claim_metrics ? `${(r.claim_metrics.accuracy * 100).toFixed(1)}%` : "N/A"],
-            ["False acceptances", r.claim_metrics ? String(r.claim_metrics.false_acceptances) : "N/A"],
-            ["Supported / Unsupported / Needs Review", r.claim_metrics ? JSON.stringify(r.claim_metrics.decision_counts) : "N/A"],
+            [`Accuracy (denominator: ${cm.cases || 9}; Needs Review ≠ correct)`, cm.cases ? `${claimAccPct} (${claimCorrectNum} / ${cm.cases})` : "N/A"],
+            ["False acceptances", cm.false_acceptances !== undefined ? String(cm.false_acceptances) : "N/A"],
+            ["Supported", cm.cases ? `${dc.supported ?? 0} of ${cm.cases}` : "N/A"],
+            ["Unsupported", cm.cases ? `${dc.unsupported ?? 0} of ${cm.cases}` : "N/A"],
+            ["Needs Review (undecided abstention)", cm.cases ? `${dc["needs review"] ?? 0} of ${cm.cases}` : "N/A"],
           ].map(([k, v]) => el("li", {}, [el("strong", { textContent: k }), el("span", { className: "mono", textContent: v })]))),
         ]),
         el("div", { className: "panel" }, [
