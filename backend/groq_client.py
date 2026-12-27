@@ -21,6 +21,52 @@ from backend.config import get_live_setting
 
 
 class GroqClient:
+    _NON_CHAT_HINTS = ("whisper", "tts", "orpheus", "guard", "prompt-guard", "embed", "audio", "playai")
+    _PREFERRED_ORDER = (
+        "llama-3.3-70b-versatile",
+        "llama-3.1-8b-instant",
+        "openai/gpt-oss-120b",
+        "openai/gpt-oss-20b",
+        "meta-llama/llama-4-maverick-17b-128e-instruct",
+        "meta-llama/llama-4-scout-17b-16e-instruct",
+        "qwen/qwen3-32b",
+        "gemma2-9b-it",
+    )
+
+    def _headers(self, api_key: str) -> Dict[str, str]:
+        return {
+            "Content-Type": "application/json",
+            "Accept": "application/json",
+            "User-Agent": "VAIDH-Legal-Intelligence/1.0",
+            "Authorization": f"Bearer {api_key}",
+        }
+
+    def _pick_available_chat_model(self, api_key: str, base_url: str, timeout_s: float = 10.0) -> Optional[str]:
+        models_url = base_url.rsplit("/chat/completions", 1)[0] + "/models" if "/chat/completions" in base_url else "https://api.groq.com/openai/v1/models"
+        req = Request(models_url, headers=self._headers(api_key), method="GET")
+        try:
+            with urlopen(req, timeout=timeout_s) as resp:
+                data = json.loads(resp.read().decode("utf-8"))
+        except (HTTPError, URLError, TimeoutError, ValueError, OSError):
+            return None
+        ids = [
+            str(m.get("id") or "")
+            for m in (data.get("data") or [])
+            if isinstance(m, dict) and m.get("id") and m.get("active", True) is not False
+        ]
+        chat_ids = [mid for mid in ids if not any(bad in mid.lower() for bad in self._NON_CHAT_HINTS)]
+        if not chat_ids:
+            return None
+        for pref in self._PREFERRED_ORDER:
+            if pref in chat_ids:
+                return pref
+        return chat_ids[0]
+
+    def _post_completion(self, api_key: str, base_url: str, body: Dict[str, Any], timeout_s: float) -> Dict[str, Any]:
+        req = Request(base_url, data=json.dumps(body).encode("utf-8"), headers=self._headers(api_key), method="POST")
+        with urlopen(req, timeout=timeout_s) as resp:
+            return json.loads(resp.read().decode("utf-8"))
+
     def status(self) -> Dict[str, Any]:
         mode_flag = get_live_setting("GROQ_ENABLED", "auto").lower()
         api_key = get_live_setting("GROQ_API_KEY", "")
@@ -106,28 +152,29 @@ class GroqClient:
                 {"role": "user", "content": user_prompt},
             ],
         }
-        req = Request(
-            base_url,
-            data=json.dumps(body).encode("utf-8"),
-            headers={
-                "Content-Type": "application/json",
-                "Accept": "application/json",
-                "User-Agent": "VAIDH-Legal-Intelligence/1.0",
-                "Authorization": f"Bearer {api_key}",
-            },
-            method="POST",
-        )
         try:
-            with urlopen(req, timeout=timeout_s) as resp:
-                data = json.loads(resp.read().decode("utf-8"))
-                text = (((data.get("choices") or [{}])[0]).get("message") or {}).get("content") or ""
-                return {
-                    "status": "ok",
-                    "groq_status": st,
-                    "model": model,
-                    "explanation": text.strip(),
-                    "allowed_source_ids": allowed_ids,
-                }
+            try:
+                data = self._post_completion(api_key, base_url, body, timeout_s)
+            except HTTPError as first_exc:
+                err_text = first_exc.read().decode("utf-8", "ignore")
+                if first_exc.code == 404 and "model_not_found" in err_text:
+                    fallback_model = self._pick_available_chat_model(api_key, base_url)
+                    if fallback_model and fallback_model != model:
+                        model = fallback_model
+                        body["model"] = fallback_model
+                        data = self._post_completion(api_key, base_url, body, timeout_s)
+                    else:
+                        return {"status": "error", "groq_status": st, "explanation": None, "reason": f"Groq HTTP 404: {err_text[:240]}"}
+                else:
+                    return {"status": "error", "groq_status": st, "explanation": None, "reason": f"Groq HTTP {first_exc.code}: {err_text[:240]}"}
+            text = (((data.get("choices") or [{}])[0]).get("message") or {}).get("content") or ""
+            return {
+                "status": "ok",
+                "groq_status": st,
+                "model": model,
+                "explanation": text.strip(),
+                "allowed_source_ids": allowed_ids,
+            }
         except HTTPError as exc:
             detail = exc.read().decode("utf-8", "ignore")[:240]
             return {"status": "error", "groq_status": st, "explanation": None, "reason": f"Groq HTTP {exc.code}: {detail}"}
