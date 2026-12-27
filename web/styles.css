@@ -1623,3 +1623,36 @@ a:hover {
 @media (max-width: 680px) {
   .nr-card__meta { grid-template-columns: 1fr; }
 }
+.capability-strip {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+  margin-bottom: 20px;
+}
+@media (max-width: 900px) {
+  .capability-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 520px) {
+  .capability-strip { grid-template-columns: 1fr; }
+}
+.cap-chip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 14px;
+  background: var(--white);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  font-size: 0.8rem;
+}
+.cap-chip__label {
+  font-weight: 600;
+  color: var(--navy);
+}
+.inline-panel-spacing {
+  margin-top: 12px;
+}
+#jev-triage-panel {
+  margin-bottom: 18px;
+}

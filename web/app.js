@@ -432,9 +432,11 @@
     state.matterController = new AbortController();
     closeDrawer();
     showSourceFeedback("");
-    ["doc-filter-q", "doc-filter-type", "doc-filter-lang", "doc-filter-version", "research-query", "src-search", "src-resolve-id"].forEach((id) => {
+    ["doc-filter-q", "doc-filter-type", "doc-filter-lang", "doc-filter-version", "research-query", "groq-query-input", "src-search", "src-resolve-id"].forEach((id) => {
       document.getElementById(id).value = "";
     });
+    clearNode(document.getElementById("jev-triage-output"));
+    clearNode(document.getElementById("groq-explain-output"));
     document.getElementById("ev-version-select").value = "v2";
     state.evVersion = "v2";
     state.sourcesOffset = 0;
@@ -481,6 +483,27 @@
         ]));
       });
       document.getElementById("hindi-ocr-banner").hidden = Boolean(data.hindi_contract_act_page_2_accepted);
+
+      // Update live subsystem readiness chips & Jev/Groq badges honestly from /api/status
+      const setChip = (id, text, cls) => {
+        const node = document.getElementById(id);
+        if (!node) return;
+        node.textContent = text;
+        node.className = `badge ${cls}`;
+      };
+      setChip("chip-data-status", isLive ? `${connected}/${total} live` : "Awaiting data", isLive ? "badge--supported" : "badge--pending");
+      setChip("chip-search-status", isLive ? "BM25 + Graph live" : "Awaiting index", isLive ? "badge--supported" : "badge--pending");
+
+      const jev = data.jev_status || {};
+      const jevMode = jev.mode || "local_only";
+      const jevActive = jevMode === "active";
+      setChip("chip-jev-status", jevActive ? "Jev + Local active" : "Local router active", jevActive ? "badge--supported" : "badge--info");
+      setChip("jev-panel-badge", jevActive ? "Jev + Local Active" : `Local Only (${jevMode})`, jevActive ? "badge--supported" : "badge--info");
+
+      const groq = data.groq_status || {};
+      const groqActive = groq.mode === "active";
+      setChip("chip-groq-status", groqActive ? "Groq active" : "Awaiting key", groqActive ? "badge--supported" : "badge--pending");
+      setChip("groq-panel-badge", groqActive ? `Groq Ready (${groq.model || "LLM"})` : `Optional (${groq.mode || "not configured"})`, groqActive ? "badge--supported" : "badge--pending");
     } catch (err) {
       document.getElementById("welcome-artifact-pill").textContent = "Backend status check failed";
     }
@@ -574,6 +597,15 @@
       stateEl.hidden = false;
       stateEl.appendChild(el("p", { className: "muted-text", textContent: `Showing ${data.documents.length} of ${data.total_matched || data.documents.length} matching authorized documents (${data.total_authorized || data.documents.length} total in scope).` }));
       tableWrap.hidden = false;
+
+      const jevSel = document.getElementById("jev-doc-select");
+      clearNode(jevSel);
+      jevSel.appendChild(el("option", { value: "", textContent: "Select an authorized document…" }));
+      data.documents.forEach((doc) => {
+        const docId = doc.document_id || "";
+        const ver = doc.version_id || "v1";
+        jevSel.appendChild(el("option", { value: `${docId}::${ver}`, textContent: `${doc.filename || docId} (${ver} · ${doc.matter_id || "public"})` }));
+      });
 
       data.documents.forEach((doc) => {
         const docId = doc.document_id || "";
@@ -1172,6 +1204,74 @@
     sections.forEach((sec) => observer.observe(sec));
   }
 
+  async function runInlineJevTriage() {
+    const sel = document.getElementById("jev-doc-select");
+    const out = document.getElementById("jev-triage-output");
+    clearNode(out);
+    if (!sel.value) {
+      out.appendChild(buildStateBox("Select a document first", "Choose an authorized document from the dropdown to run triage.", "Input needed", "badge--review", ""));
+      return;
+    }
+    const parts = sel.value.split("::");
+    const docId = parts[0];
+    const ver = parts[1] || "";
+    out.appendChild(el("p", { className: "muted-text", textContent: "Running Decision Intelligence triage…" }));
+    try {
+      const res = await apiGet("/api/decision/evaluate", { matter: state.matter, document_id: docId, version: ver });
+      const ens = res.ensemble || {};
+      clearNode(out);
+      out.appendChild(el("div", { className: "notice-item notice-item--info mt-12" }, [
+        el("strong", { textContent: `${ens.status || "Unknown"} · Route: ${ens.processing_route || "N/A"}` }),
+        el("span", { textContent: `Family: ${ens.document_family || "N/A"} · Mode: ${res.mode} · Priority score: ${ens.review_priority_score} · Confidence: ${ens.confidence} · Human review required: ${ens.human_review_required ? "Yes" : "No"}` }),
+        el("div", { className: "muted-text mt-12", textContent: ens.rationale || "" }),
+      ]));
+    } catch (err) {
+      clearNode(out);
+      out.appendChild(buildErrorBox("Decision Intelligence triage", err, runInlineJevTriage));
+    }
+  }
+
+  async function runGroqExplanation() {
+    const qInput = document.getElementById("groq-query-input");
+    const researchInput = document.getElementById("research-query");
+    const query = (qInput.value || researchInput.value || "").trim();
+    const out = document.getElementById("groq-explain-output");
+    clearNode(out);
+    if (!query) {
+      out.appendChild(buildStateBox("Enter a question first", "Type a question here or run a query in Legal Research above (e.g., Q04 or Q10).", "Input needed", "badge--review", ""));
+      return;
+    }
+    qInput.value = query;
+    out.appendChild(el("p", { className: "muted-text", textContent: "Generating citation-locked explanation from authorized passages…" }));
+    try {
+      const res = await apiGet("/api/explain", { matter: state.matter, q: query });
+      clearNode(out);
+      if (res.status === "ok" && res.explanation) {
+        const panel = el("div", { className: "notice-item notice-item--info mt-12" }, [
+          el("strong", { textContent: `Groq Grounded Summary (${res.model || "LLM"})` }),
+          el("div", { className: "passage-block", textContent: res.explanation }),
+        ]);
+        if (Array.isArray(res.allowed_source_ids) && res.allowed_source_ids.length) {
+          panel.appendChild(el("div", { className: "entity-chips mt-12" }, res.allowed_source_ids.map((sid) =>
+            el("button", { type: "button", className: "chip-btn", textContent: sid, onClick: () => resolveAndShowSource(sid) })
+          )));
+        }
+        out.appendChild(panel);
+      } else {
+        out.appendChild(buildStateBox(
+          res.status === "abstained" ? "Evidence-based abstention" : "Groq explanation unavailable",
+          res.reason || res.explanation || "Add GROQ_API_KEY in backend environment to enable optional Groq summaries.",
+          res.status === "abstained" ? "Abstained" : "Optional",
+          "badge--review",
+          "pending"
+        ));
+      }
+    } catch (err) {
+      clearNode(out);
+      out.appendChild(buildErrorBox("Groq explanation", err, runGroqExplanation));
+    }
+  }
+
   function bindEvents() {
     document.querySelectorAll('[data-action="enter-workspace"]').forEach((btn) => btn.addEventListener("click", () => showPage("workspace", "overview")));
     document.querySelectorAll('[data-action="back-welcome"]').forEach((btn) => btn.addEventListener("click", () => showPage("welcome")));
@@ -1213,6 +1313,11 @@
       executeResearch();
     }));
     document.getElementById("ev-version-select").addEventListener("change", loadEvidence);
+    document.getElementById("jev-run-btn").addEventListener("click", runInlineJevTriage);
+    document.getElementById("groq-explain-btn").addEventListener("click", runGroqExplanation);
+    document.getElementById("groq-query-input").addEventListener("keydown", (e) => {
+      if (e.key === "Enter") { e.preventDefault(); runGroqExplanation(); }
+    });
     document.getElementById("src-search-btn").addEventListener("click", () => { state.sourcesOffset = 0; loadSources(); });
     document.getElementById("src-search").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); state.sourcesOffset = 0; loadSources(); } });
     document.getElementById("src-resolve-btn").addEventListener("click", () => resolveAndShowSource(document.getElementById("src-resolve-id").value));

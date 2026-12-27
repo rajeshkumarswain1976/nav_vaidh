@@ -71,34 +71,63 @@
         <div class="container">
           <div class="section-intro-row">
             <p class="eyebrow">Core Capabilities</p>
-            <h2 id="capabilities-heading" class="serif-h2">Three disciplines inside one continuous workspace</h2>
+            <h2 id="capabilities-heading" class="serif-h2">Six integrated disciplines inside one continuous workspace</h2>
           </div>
           <div class="capability-grid">
             <article class="capability-item">
               <span class="capability-item__index">01</span>
-              <h3 class="serif-h3">Legal Research</h3>
+              <h3 class="serif-h3">Document Intelligence</h3>
               <p>
-                Structured retrieval across authorized legal corpora and matter records,
-                with supporting and limiting passages, abstention when evidence is absent,
-                and source-backed relationships only.
+                Original PDF preview, page navigation, bilingual EN/HI OCR review,
+                grouped named entities linked to exact passages, duplicate SHA-256
+                aliasing, and immutable <em>v1/v2</em> version lineage.
               </p>
             </article>
             <article class="capability-item">
               <span class="capability-item__index">02</span>
-              <h3 class="serif-h3">Evidence Review</h3>
+              <h3 class="serif-h3">Legal Research</h3>
               <p>
-                Side-by-side payment comparison across immutable document versions alongside
-                claim verification outcomes &mdash; <em>Supported</em>, <em>Unsupported</em>,
-                or <em>Needs Review</em> &mdash; without forced certainty.
+                Live Okapi BM25 across 9,401 passages alongside exported hybrid,
+                dense, and <em>A_all_negatives</em> reranked results, supporting and
+                limiting passages, and evidence-backed graph edges.
               </p>
             </article>
             <article class="capability-item">
               <span class="capability-item__index">03</span>
+              <h3 class="serif-h3">Evidence Review &amp; Claims</h3>
+              <p>
+                Side-by-side Petition vs Response comparison across immutable versions
+                plus nine deterministic claim checks (<em>Supported</em>,
+                <em>Unsupported</em>, or <em>Needs Review</em>) with missing dates kept
+                <em>Not stated</em>.
+              </p>
+            </article>
+            <article class="capability-item">
+              <span class="capability-item__index">04</span>
               <h3 class="serif-h3">Meeting Intelligence</h3>
               <p>
-                Matter-isolated transcript spans classified into twelve structured roles,
-                distilled into actionable minutes where missing owners and deadlines stay
-                explicitly marked <em>Not stated</em>.
+                Client A isolated 45-span transcript classified into twelve structured
+                roles, mapped to structured minutes with inline span highlighting,
+                revision links, and absent owners/deadlines marked <em>Not stated</em>.
+              </p>
+            </article>
+            <article class="capability-item">
+              <span class="capability-item__index">05</span>
+              <h3 class="serif-h3">Decision Intelligence (Jev)</h3>
+              <p>
+                Optional metadata-only Jev triage paired with a deterministic local
+                router to classify document family, route, review priority, and
+                human-review need &mdash; safely offline when Jev is disabled.
+              </p>
+            </article>
+            <article class="capability-item">
+              <span class="capability-item__index">06</span>
+              <h3 class="serif-h3">Grounded Explanation (Groq)</h3>
+              <p>
+                Optional Groq LLM layer that turns already-retrieved authorized
+                passages into concise, citation-locked summaries with exact
+                <code>[source_id]</code> references &mdash; never replacing retrieval
+                or claim checks.
               </p>
             </article>
           </div>
@@ -224,6 +253,25 @@
             </figure>
           </div>
 
+          <div class="capability-strip" id="ov-capability-strip" aria-label="Live subsystem readiness">
+            <div class="cap-chip">
+              <span class="cap-chip__label">Backend Data</span>
+              <span class="badge badge--pending" id="chip-data-status">Checking&hellip;</span>
+            </div>
+            <div class="cap-chip">
+              <span class="cap-chip__label">BM25 &amp; Graph</span>
+              <span class="badge badge--pending" id="chip-search-status">Checking&hellip;</span>
+            </div>
+            <div class="cap-chip">
+              <span class="cap-chip__label">Decision Intelligence (Jev)</span>
+              <span class="badge badge--pending" id="chip-jev-status">Checking&hellip;</span>
+            </div>
+            <div class="cap-chip">
+              <span class="cap-chip__label">Grounded Explanation (Groq)</span>
+              <span class="badge badge--pending" id="chip-groq-status">Checking&hellip;</span>
+            </div>
+          </div>
+
           <div class="summary-grid">
             <div class="panel">
               <div class="panel__eyebrow">Shared Public Corpus</div>
@@ -341,6 +389,29 @@
 
           <div id="documents-state" class="state-box state-box--pending" hidden></div>
 
+          <div class="panel panel--accent-navy mt-16" id="jev-triage-panel">
+            <div class="subblock__head">
+              <div>
+                <div class="panel__eyebrow">Decision Intelligence &middot; Local Router + Optional Jev</div>
+                <h3 class="serif-h3">Document routing &amp; review-priority triage</h3>
+              </div>
+              <span class="badge badge--info" id="jev-panel-badge">Checking Jev&hellip;</span>
+            </div>
+            <p class="muted-text">
+              Classifies document family, processing route, priority score, and human-review requirement.
+              Uses deterministic local rules offline, and fuses with Jev metadata triage automatically when
+              <code>JEV_API_KEY</code> and <code>JEV_ENDPOINT</code> are configured on the backend.
+            </p>
+            <div class="filter-bar mt-12">
+              <label for="jev-doc-select" class="sr-only">Select document for triage</label>
+              <select id="jev-doc-select" class="select-input">
+                <option value="">Select an authorized document&hellip;</option>
+              </select>
+              <button type="button" class="btn btn--primary" id="jev-run-btn">Run Decision Triage</button>
+            </div>
+            <div id="jev-triage-output"></div>
+          </div>
+
           <div class="table-wrap" id="documents-table-wrap" hidden>
             <table class="data-table">
               <thead>
@@ -429,6 +500,26 @@
               Enter a query above to retrieve authorized passages under the active matter scope.
               When artifacts are absent or evidence is insufficient, VAIDH abstains explicitly.
             </div>
+          </div>
+
+          <div class="panel panel--accent-navy mt-16" id="groq-explain-panel">
+            <div class="subblock__head">
+              <div>
+                <div class="panel__eyebrow">Grounded Explanation &middot; Optional Groq LLM</div>
+                <h3 class="serif-h3">Ask Groq to summarize retrieved evidence</h3>
+              </div>
+              <span class="badge badge--info" id="groq-panel-badge">Checking Groq&hellip;</span>
+            </div>
+            <p class="muted-text">
+              Generates a concise, citation-locked summary strictly from the authorized passages retrieved
+              for your question above. Never replaces BM25, reranking, claim verification, or human review.
+            </p>
+            <div class="filter-bar mt-12">
+              <label for="groq-query-input" class="sr-only">Question for grounded Groq explanation</label>
+              <input type="search" id="groq-query-input" class="text-input" placeholder="Enter a legal question (e.g., Q04, Q10, or Section 74 liquidated damages)">
+              <button type="button" class="btn btn--primary" id="groq-explain-btn">Explain with Groq</button>
+            </div>
+            <div id="groq-explain-output"></div>
           </div>
         </div>
       </section>
