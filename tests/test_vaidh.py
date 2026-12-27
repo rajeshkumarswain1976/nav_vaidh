@@ -378,9 +378,11 @@ class TestHttpServerAndAssets(unittest.TestCase):
             self.assertIn(f"/assets/vaidh/{filename}", html)
 
     def test_all_assets_and_static_files_return_200(self) -> None:
-        for rel in ["/styles.css", "/app.js"] + [f"/assets/vaidh/{f}" for f in EXPECTED_IMAGES]:
+        for rel in ["/styles.css", "/app.js", "/assets/vaidh/vaidh_logo.svg"] + [f"/assets/vaidh/{f}" for f in EXPECTED_IMAGES]:
             with urlopen(f"{self.base}{rel}") as resp:
                 self.assertEqual(resp.status, 200)
+                if rel.endswith(".svg"):
+                    self.assertIn("image/svg+xml", resp.headers.get("Content-Type", ""))
                 data = resp.read()
                 self.assertGreater(len(data), 100)
 

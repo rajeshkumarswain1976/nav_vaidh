@@ -69,8 +69,10 @@ def make_handler(service: VaidhService, config: AppConfig):
                 self._send_json({"error": "Not found."}, HTTPStatus.NOT_FOUND)
                 return
             mime, _ = mimetypes.guess_type(str(target))
+            if target.suffix.lower() == ".svg":
+                mime = "image/svg+xml"
             content = target.read_bytes()
-            cc = "public, max-age=86400" if target.suffix.lower() in (".jpg", ".jpeg", ".png", ".webp") else "no-cache"
+            cc = "public, max-age=86400" if target.suffix.lower() in (".jpg", ".jpeg", ".png", ".webp", ".svg") else "no-cache"
             self._send_bytes(content, f"{mime or 'application/octet-stream'}", HTTPStatus.OK, cc)
 
         def _q(self, params: Dict[str, list], key: str, default: str = "") -> str:
