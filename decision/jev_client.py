@@ -70,6 +70,8 @@ class JevClient:
             data=json.dumps(payload).encode("utf-8"),
             headers={
                 "Content-Type": "application/json",
+                "Accept": "application/json",
+                "User-Agent": "VAIDH-Legal-Intelligence/1.0",
                 "Authorization": f"Bearer {c['api_key']}",
             },
             method="POST",

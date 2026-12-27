@@ -111,6 +111,8 @@ class GroqClient:
             data=json.dumps(body).encode("utf-8"),
             headers={
                 "Content-Type": "application/json",
+                "Accept": "application/json",
+                "User-Agent": "VAIDH-Legal-Intelligence/1.0",
                 "Authorization": f"Bearer {api_key}",
             },
             method="POST",
