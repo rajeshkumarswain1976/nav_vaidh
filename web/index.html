@@ -5,10 +5,11 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>VAIDH — Evidence-Grounded Legal Intelligence</title>
   <meta name="description" content="VAIDH is an evidence-grounded legal research and case intelligence workspace with matter-level isolation and verifiable citations.">
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='5' fill='%23111C2D'/%3E%3Crect x='6' y='6' width='20' height='20' rx='2' fill='none' stroke='%23B59A68' stroke-width='2'/%3E%3Cline x1='10' y1='13' x2='22' y2='13' stroke='%23B59A68' stroke-width='2'/%3E%3Cline x1='10' y1='19' x2='18' y2='19' stroke='%23B59A68' stroke-width='2'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="/styles.css">
 </head>
 <body>
-  <a class="skip-link" href="#main-content">Skip to main content</a>
+  <a class="skip-link" id="skip-link" href="#main-content">Skip to main content</a>
 
   <!-- =================================================================== -->
   <!-- PAGE 1: WELCOME                                                     -->
@@ -331,6 +332,7 @@
               <option value="">All versions</option>
             </select>
             <button type="button" class="btn btn--secondary" id="doc-filter-apply">Apply</button>
+            <button type="button" class="btn btn--ghost" id="doc-filter-reset">Reset</button>
           </div>
 
           <div id="documents-state" class="state-box state-box--pending" hidden></div>
@@ -584,6 +586,7 @@
             <button type="button" class="btn btn--primary" id="src-resolve-btn">Resolve Citation</button>
             <button type="button" class="btn btn--ghost" id="src-export-btn">Export Scoped Audit JSON</button>
           </div>
+          <div id="src-feedback" class="inline-feedback" role="status" aria-live="polite" hidden></div>
 
           <div id="sources-container">
             <div class="state-box state-box--pending">Loading evidence registry&hellip;</div>

@@ -502,7 +502,6 @@ a:hover {
   position: relative;
   z-index: 2;
   max-width: 680px;
-  margin-left: 0;
 }
 
 .hero__title {
@@ -756,7 +755,7 @@ a:hover {
 @media (max-width: 720px) {
   .ws-section {
     padding: 48px 0;
-    scroll-margin-top: 108px;
+    scroll-margin-top: 132px;
   }
 }
 
@@ -1461,4 +1460,60 @@ a:hover {
 .footer-note {
   font-size: 0.8rem;
   color: rgba(244, 243, 239, 0.68);
+}
+
+/* Utility & layout classes (replaces inline styles for strict CSP) */
+.mt-12 { margin-top: 12px; }
+.mt-16 { margin-top: 16px; }
+.mt-20 { margin-top: 20px; }
+.flex-gap-8 { display: flex; gap: 8px; }
+.inline-feedback {
+  margin-bottom: 14px;
+  padding: 10px 14px;
+  border-radius: var(--radius-sm);
+  border: 1px solid #E2D2AF;
+  background: var(--amber-soft);
+  color: var(--amber);
+  font-size: 0.86rem;
+}
+.inline-feedback--error {
+  border-color: #DFC0C0;
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+.inline-feedback--ok {
+  border-color: #BFD4CF;
+  background: var(--green-soft);
+  color: #355952;
+}
+.minutes-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  margin-top: 16px;
+}
+@media (max-width: 760px) {
+  .minutes-grid {
+    grid-template-columns: 1fr;
+  }
+}
+.span-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.span-item {
+  padding: 10px 12px;
+  background: var(--ivory);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  font-size: 0.88rem;
+}
+.span-item__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 4px;
+  flex-wrap: wrap;
 }

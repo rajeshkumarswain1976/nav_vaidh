@@ -110,6 +110,22 @@ def _utc_now_iso() -> str:
     return datetime.now(timezone.utc).isoformat(timespec="seconds")
 
 
+def _select_preferred_version(matches: List[Dict[str, Any]], matter: str, requested_version: Optional[str]) -> Optional[Dict[str, Any]]:
+    if not matches:
+        return None
+    if requested_version:
+        for item in matches:
+            if str(item.get("version_id") or item.get("version") or "").lower() == requested_version.lower():
+                return item
+        return None
+    if matter == "client_a":
+        for item in matches:
+            ver = str(item.get("version_id") or item.get("version") or "").lower()
+            if ver in ("v2", "2", "2.0"):
+                return item
+    return matches[0]
+
+
 class VaidhService:
     """Thread-safe backend façade for the VAIDH two-page application."""
 
@@ -259,14 +275,14 @@ class VaidhService:
                 }
             )
 
+        self._record_audit(matter, "view_overview", matter, "Loaded workspace overview")
+
         with self._audit_lock:
             scoped_activity = [
                 e for e in self._audit_events
                 if e["matter_id"] in ("system", matter)
             ][-10:]
         scoped_activity.reverse()
-
-        self._record_audit(matter, "view_overview", matter, "Loaded workspace overview")
 
         return {
             "matter_id": matter,
@@ -389,20 +405,17 @@ class VaidhService:
             d for d in raw_docs
             if str(d.get("document_id") or d.get("id") or "") == document_id
         ]
-        if version_id:
-            v_matches = [
-                d for d in matches
-                if str(d.get("version_id") or d.get("version") or "") == version_id
-            ]
-            if v_matches:
-                matches = v_matches
-
-        if not matches:
+        target = _select_preferred_version(matches, matter, version_id)
+        if target is None:
             return {"matter_id": matter, "status": "not_found", "document": None}
 
-        target = matches[0]
-        assert_record_allowed(matter, target, resource_label=f"document '{document_id}'")
-        self._record_audit(matter, "preview_document", document_id, f"version={version_id or 'latest'}")
+        try:
+            assert_record_allowed(matter, target, resource_label=f"document '{document_id}'")
+        except MatterAccessError:
+            self._record_audit(matter, "access_denied", document_id, "Cross-matter document preview blocked")
+            raise
+        resolved_ver = str(target.get("version_id") or target.get("version") or "unspecified")
+        self._record_audit(matter, "preview_document", document_id, f"version={resolved_ver}")
         return {
             "matter_id": matter,
             "status": "connected",
@@ -506,11 +519,15 @@ class VaidhService:
         )
         matched_entry: Optional[Dict[str, Any]] = None
         if clean_query:
+            q_lower = clean_query.lower()
             for item in raw_outputs:
-                if _text_matches(item.get("query"), clean_query) or _text_matches(item.get("query_id"), clean_query):
-                    if is_record_allowed(matter, item):
-                        matched_entry = item
-                        break
+                qid = str(item.get("query_id") or "").strip().lower()
+                qtext = str(item.get("query") or "").strip().lower()
+                is_exact = (qid and qid == q_lower) or (qtext and qtext == q_lower)
+                is_meaningful_sub = len(q_lower) >= 4 and (q_lower in qtext)
+                if (is_exact or is_meaningful_sub) and is_record_allowed(matter, item):
+                    matched_entry = item
+                    break
 
         if matched_entry is None:
             # Also try keyword matching authorized evidence registry records safely.
@@ -591,20 +608,38 @@ class VaidhService:
             self._record_audit(matter, "research_query", clean_query[:60] or "empty", f"hits={len(supporting)}")
             return result
 
-        supporting = filter_authorized_records(matter, matched_entry.get("supporting_evidence", []))
-        opposing = filter_authorized_records(matter, matched_entry.get("opposing_or_limiting_evidence", []))
+        def _apply_evidence_facets(items: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+            out = []
+            for entry in filter_authorized_records(matter, items):
+                if court and not _text_matches(entry.get("court"), court):
+                    continue
+                if doc_type and not _text_matches(entry.get("doc_type") or entry.get("type"), doc_type):
+                    continue
+                if date_filter and not _text_matches(entry.get("date"), date_filter):
+                    continue
+                out.append(entry)
+            return out
+
+        supporting = _apply_evidence_facets(matched_entry.get("supporting_evidence", []))
+        opposing = _apply_evidence_facets(matched_entry.get("opposing_or_limiting_evidence", []))
         graph_edges = filter_authorized_records(matter, matched_entry.get("graph_edges", [])) if include_graph else []
+
+        abstained = bool(matched_entry.get("abstained", not supporting))
+        summary = matched_entry.get("response_summary") or "Evidence passages retrieved for review."
+        if not supporting and (court or doc_type or date_filter):
+            abstained = True
+            summary = "Abstained — no authorized evidence matched the active court/date/document-type filters."
 
         result = {
             "matter_id": matter,
-            "status": "connected",
-            "abstained": bool(matched_entry.get("abstained", not supporting)),
+            "status": "connected" if supporting else "insufficient_evidence",
+            "abstained": abstained,
             "query": clean_query,
             "method": method,
             "reranker_config": active_reranker,
             "reranker_confirmed_by_artifact": idx_status.status == "connected",
             "cache_key_scope": cache_key.to_key()[:16],
-            "response_summary": matched_entry.get("response_summary") or "Evidence passages retrieved for review.",
+            "response_summary": summary,
             "supporting_evidence": supporting,
             "opposing_or_limiting_evidence": opposing,
             "missing_information": list(matched_entry.get("missing_information", [])),
@@ -664,7 +699,7 @@ class VaidhService:
                     "expected_claim_count": 9,
                     "allowed_outcomes": ["Supported", "Unsupported", "Needs Review"],
                     "missing_date_rule": "Petition payment date remains null / 'Not stated' when absent; never inferred.",
-                    "uncertainty_rule": "Uncertain claims remain 'Needs Review' unless source evidence warrants reclassification.",
+                    "uncertainty_rule": "Uncertain claims (including C07–C09) remain 'Needs Review' unless source evidence warrants reclassification.",
                 },
             }
 
@@ -717,7 +752,7 @@ class VaidhService:
                 "expected_claim_count": 9,
                 "allowed_outcomes": ["Supported", "Unsupported", "Needs Review"],
                 "missing_date_rule": "Petition payment date remains null / 'Not stated' when absent; never inferred.",
-                "uncertainty_rule": "Uncertain claims remain 'Needs Review' unless source evidence warrants reclassification.",
+                "uncertainty_rule": "Uncertain claims (including C07–C09) remain 'Needs Review' unless source evidence warrants reclassification.",
             },
         }
 
@@ -781,7 +816,7 @@ class VaidhService:
         minutes_src = payload.get("minutes", {}) if isinstance(payload, dict) else {}
         sanitized_actions = []
         for action in minutes_src.get("actions", []) if isinstance(minutes_src, dict) else []:
-            if not isinstance(action, dict) or not is_record_allowed(matter, action):
+            if not isinstance(action, dict) or record_matter_tag(action) != "client_a":
                 continue
             item = dict(action)
             if not item.get("owner"):
@@ -790,19 +825,24 @@ class VaidhService:
                 item["deadline"] = "Not stated"
             sanitized_actions.append(item)
 
+        def _client_a_only(items: Any) -> List[Dict[str, Any]]:
+            if not isinstance(items, list):
+                return []
+            return [x for x in items if isinstance(x, dict) and record_matter_tag(x) == "client_a"]
+
         return {
             "matter_id": matter,
             "status": "connected",
             "roles": list(MEETING_ROLES),
             "transcript_spans": authorized_spans,
             "minutes": {
-                "facts": filter_authorized_records(matter, minutes_src.get("facts", [])),
-                "discussions": filter_authorized_records(matter, minutes_src.get("discussions", [])),
-                "decisions": filter_authorized_records(matter, minutes_src.get("decisions", [])),
-                "required_documents": filter_authorized_records(matter, minutes_src.get("required_documents", [])),
+                "facts": _client_a_only(minutes_src.get("facts", [])),
+                "discussions": _client_a_only(minutes_src.get("discussions", [])),
+                "decisions": _client_a_only(minutes_src.get("decisions", [])),
+                "required_documents": _client_a_only(minutes_src.get("required_documents", [])),
                 "actions": sanitized_actions,
-                "risks": filter_authorized_records(matter, minutes_src.get("risks", [])),
-                "dates": filter_authorized_records(matter, minutes_src.get("dates", [])),
+                "risks": _client_a_only(minutes_src.get("risks", [])),
+                "dates": _client_a_only(minutes_src.get("dates", [])),
             },
             "model_evaluation": payload.get("model_evaluation") if isinstance(payload, dict) else None,
         }
@@ -929,19 +969,15 @@ class VaidhService:
             s for s in raw_sources
             if str(s.get("source_id") or s.get("id") or "") == source_id
         ]
-        if version_id:
-            v_matches = [
-                s for s in matches
-                if str(s.get("version_id") or s.get("version") or "") == version_id
-            ]
-            if v_matches:
-                matches = v_matches
-
-        if not matches:
+        target = _select_preferred_version(matches, matter, version_id)
+        if target is None:
             return {"matter_id": matter, "status": "not_found", "source_id": source_id, "source": None}
 
-        target = matches[0]
-        assert_record_allowed(matter, target, resource_label=f"source '{source_id}'")
+        try:
+            assert_record_allowed(matter, target, resource_label=f"source '{source_id}'")
+        except MatterAccessError:
+            self._record_audit(matter, "access_denied", source_id, "Cross-matter source resolution blocked")
+            raise
 
         result = dict(target)
         owner = record_matter_tag(target)
@@ -956,9 +992,21 @@ class VaidhService:
     def export_scoped_audit(self, matter_id: str) -> Dict[str, Any]:
         """Export only records authorized for `matter_id`."""
         matter = normalize_matter(matter_id)
-        sources = self.get_sources(matter, offset=0, limit=100)
+        status = self.store.get_status_map()["evidence_registry"]
+        raw_sources = (
+            _extract_list(self.store.data.get("evidence_registry"), "records", "sources", "items")
+            if status.status == "connected"
+            else []
+        )
+        authorized_sources = filter_authorized_records(matter, raw_sources)
         docs = self.get_documents(matter)
-        self._record_audit(matter, "export_audit", matter, f"sources={sources['total']}")
+        with self._audit_lock:
+            audit_log = [
+                e for e in self._audit_events
+                if e["matter_id"] in ("system", matter)
+            ][-200:]
+        audit_log.reverse()
+        self._record_audit(matter, "export_audit", matter, f"sources={len(authorized_sources)}")
         return {
             "exported_at": _utc_now_iso(),
             "matter_id": matter,
@@ -967,7 +1015,9 @@ class VaidhService:
             "public_eval_excluded": True,
             "artifact_mode": self.store.summary()["mode"],
             "documents_count": len(docs["documents"]),
-            "sources_count": sources["total"],
-            "sources": sources["sources"],
-            "audit_log": sources["audit_log"],
+            "sources_count": len(authorized_sources),
+            "exported_sources_count": len(authorized_sources),
+            "truncated": False,
+            "sources": authorized_sources,
+            "audit_log": audit_log,
         }

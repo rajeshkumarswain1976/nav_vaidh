@@ -16,7 +16,7 @@ from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any, Dict
-from urllib.parse import parse_qs, urlparse
+from urllib.parse import parse_qs, unquote, urlparse
 
 from backend.access_control import MatterAccessError
 from backend.config import AppConfig, load_config
@@ -39,20 +39,24 @@ def make_handler(service: VaidhService, config: AppConfig):
             self.send_header("Referrer-Policy", "same-origin")
             self.send_header(
                 "Content-Security-Policy",
-                "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'; base-uri 'self'; frame-ancestors 'none'",
+                "default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; base-uri 'self'; frame-ancestors 'none'",
             )
 
-        def _send_json(self, payload: Dict[str, Any], status: HTTPStatus = HTTPStatus.OK, download_name: str = "") -> None:
-            body = json.dumps(payload, indent=2, ensure_ascii=False).encode("utf-8")
+        def _send_bytes(self, body: bytes, content_type: str, status: HTTPStatus = HTTPStatus.OK, cache_control: str = "no-store", download_name: str = "") -> None:
             self.send_response(status)
-            self.send_header("Content-Type", "application/json; charset=utf-8")
+            self.send_header("Content-Type", content_type)
             self.send_header("Content-Length", str(len(body)))
-            self.send_header("Cache-Control", "no-store")
+            self.send_header("Cache-Control", cache_control)
             if download_name:
                 self.send_header("Content-Disposition", f'attachment; filename="{download_name}"')
             self._send_security_headers()
             self.end_headers()
-            self.wfile.write(body)
+            if self.command != "HEAD":
+                self.wfile.write(body)
+
+        def _send_json(self, payload: Dict[str, Any], status: HTTPStatus = HTTPStatus.OK, download_name: str = "") -> None:
+            body = json.dumps(payload, indent=2, ensure_ascii=False).encode("utf-8")
+            self._send_bytes(body, "application/json; charset=utf-8", status, "no-store", download_name)
 
         def _send_file(self, base_dir: Path, rel_path: str) -> None:
             target = (base_dir / rel_path).resolve()
@@ -66,16 +70,8 @@ def make_handler(service: VaidhService, config: AppConfig):
                 return
             mime, _ = mimetypes.guess_type(str(target))
             content = target.read_bytes()
-            self.send_response(HTTPStatus.OK)
-            self.send_header("Content-Type", f"{mime or 'application/octet-stream'}")
-            self.send_header("Content-Length", str(len(content)))
-            if target.suffix.lower() in (".jpg", ".jpeg", ".png", ".webp"):
-                self.send_header("Cache-Control", "public, max-age=86400")
-            else:
-                self.send_header("Cache-Control", "no-cache")
-            self._send_security_headers()
-            self.end_headers()
-            self.wfile.write(content)
+            cc = "public, max-age=86400" if target.suffix.lower() in (".jpg", ".jpeg", ".png", ".webp") else "no-cache"
+            self._send_bytes(content, f"{mime or 'application/octet-stream'}", HTTPStatus.OK, cc)
 
         def _q(self, params: Dict[str, list], key: str, default: str = "") -> str:
             vals = params.get(key)
@@ -104,7 +100,7 @@ def make_handler(service: VaidhService, config: AppConfig):
                     return
 
                 if path.startswith("/api/documents/"):
-                    doc_id = path[len("/api/documents/"):].strip("/")
+                    doc_id = unquote(path[len("/api/documents/"):].strip("/"))
                     self._send_json(
                         service.get_document_detail(
                             matter_id=self._q(params, "matter", ""),
@@ -154,7 +150,7 @@ def make_handler(service: VaidhService, config: AppConfig):
                         offset = int(raw_offset)
                         limit = int(raw_limit)
                     except ValueError:
-                        offset, limit = 0, 25
+                        raise ValueError("offset and limit must be integers.")
                     self._send_json(
                         service.get_sources(
                             matter_id=self._q(params, "matter", ""),
@@ -197,10 +193,19 @@ def make_handler(service: VaidhService, config: AppConfig):
             except Exception as exc:  # pragma: no cover - defensive runtime boundary
                 self._send_json({"error": f"Internal server error: {type(exc).__name__}"}, HTTPStatus.INTERNAL_SERVER_ERROR)
 
+        def do_HEAD(self) -> None:
+            self.do_GET()
+
         def do_GET(self) -> None:
             parsed = urlparse(self.path)
             path = parsed.path
             params = parse_qs(parsed.query, keep_blank_values=False)
+
+            if path == "/favicon.ico":
+                self.send_response(HTTPStatus.NO_CONTENT)
+                self._send_security_headers()
+                self.end_headers()
+                return
 
             if path.startswith("/api/"):
                 self._dispatch_api(path, params)

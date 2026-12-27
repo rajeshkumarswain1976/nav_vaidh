@@ -210,9 +210,31 @@ class TestMatterIsolationWithTempFixtures(unittest.TestCase):
                     "minutes": {
                         "actions": [
                             {"matter_id": "client_a", "text": "Send notice", "owner": "", "deadline": None, "source_id": "SRC_A_V1"}
-                        ]
+                        ],
+                        "facts": [
+                            {"matter_id": "client_a", "text": "Client A private fact", "source_id": "SRC_A_V1"},
+                            {"matter_id": "public", "text": "Public record must not mix into private minutes"},
+                            {"matter_id": "public_eval", "text": "Eval row must not leak"},
+                        ],
                     },
                 }
+            ),
+            encoding="utf-8",
+        )
+
+        (root / "research_outputs.json").write_text(
+            json.dumps(
+                [
+                    {
+                        "query_id": "Q10",
+                        "query": "Q10 payment notice terms",
+                        "matter_id": "client_a",
+                        "supporting_evidence": [
+                            {"source_id": "SRC_A_V1", "matter_id": "client_a", "court": "Delhi High Court", "date": "2024-05-01", "doc_type": "response", "passage": "Notice excerpt"},
+                            {"source_id": "SRC_B_1", "matter_id": "client_b", "court": "Supreme Court", "date": "2024-06-01", "doc_type": "brief", "passage": "Must be filtered out"},
+                        ],
+                    }
+                ]
             ),
             encoding="utf-8",
         )
@@ -282,6 +304,44 @@ class TestMatterIsolationWithTempFixtures(unittest.TestCase):
         self.assertIn("SRC_PUB_1", ids)
         self.assertNotIn("SRC_A_V1", ids)
         self.assertNotIn("SRC_EVAL_MEETING", ids)
+        self.assertFalse(exp_b["truncated"])
+        self.assertEqual(exp_b["exported_sources_count"], len(exp_b["sources"]))
+
+    def test_audit_fixes_regression(self) -> None:
+        # 1. Precomputed research enforces matter isolation + court facet filter + abstention
+        q_ok = self.service.run_research("client_a", "Q10", court="Delhi High Court")
+        self.assertFalse(q_ok["abstained"])
+        self.assertEqual([e["source_id"] for e in q_ok["supporting_evidence"]], ["SRC_A_V1"])
+        q_miss = self.service.run_research("client_a", "Q10", court="Bombay High Court")
+        self.assertTrue(q_miss["abstained"])
+        self.assertEqual(q_miss["supporting_evidence"], [])
+
+        # 2. Private Client A minutes reject both public and public_eval items
+        mtg_a = self.service.get_meetings("client_a")
+        self.assertEqual([f["text"] for f in mtg_a["minutes"]["facts"]], ["Client A private fact"])
+
+        # 3. Denied cross-matter source resolution is audit-logged
+        with self.assertRaises(MatterAccessError):
+            self.service.resolve_source("client_b", "SRC_A_V1")
+        b_audit = self.service.get_sources("client_b")["audit_log"]
+        self.assertTrue(any(e["action"] == "access_denied" and e["target"] == "SRC_A_V1" for e in b_audit))
+
+        # 4. C07-C09 policy note is preserved
+        ev = self.service.get_evidence_review("client_a")
+        self.assertIn("C07–C09", ev["claim_policy"]["uncertainty_rule"])
+
+        # 5. Client A document detail prefers v2 when version omitted (even if v1 precedes v2)
+        root = Path(self.tmpdir.name)
+        docs = json.loads((root / "documents.json").read_text(encoding="utf-8"))
+        docs.reverse()  # Ensure v1 appears before v2
+        (root / "documents.json").write_text(json.dumps(docs), encoding="utf-8")
+        self.service.reload_artifacts()
+        detail = self.service.get_document_detail("client_a", "doc_a_resp")
+        self.assertEqual(detail["document"]["version_id"], "v2")
+
+        # 6. Overview logs current view inside recent_activity
+        ov = self.service.get_overview("client_a")
+        self.assertEqual(ov["recent_activity"][0]["action"], "view_overview")
 
 
 class TestHttpServerAndAssets(unittest.TestCase):
@@ -345,6 +405,28 @@ class TestHttpServerAndAssets(unittest.TestCase):
                 self.assertEqual(resp.status, 200)
                 payload = json.loads(resp.read().decode("utf-8"))
                 self.assertIsInstance(payload, dict)
+
+    def test_head_favicon_csp_and_bad_pagination(self) -> None:
+        from urllib.request import Request
+
+        with urlopen(Request(f"{self.base}/", method="HEAD")) as resp:
+            self.assertEqual(resp.status, 200)
+            csp = resp.headers.get("Content-Security-Policy", "")
+            self.assertIn("style-src 'self'", csp)
+            self.assertNotIn("unsafe-inline", csp)
+
+        with urlopen(f"{self.base}/favicon.ico") as resp:
+            self.assertEqual(resp.status, 204)
+
+        with self.assertRaises(HTTPError) as ctx:
+            urlopen(f"{self.base}/api/sources?matter=client_a&offset=bad&limit=bad")
+        self.assertEqual(ctx.exception.code, 400)
+
+        app_js = (Path(__file__).resolve().parent.parent / "web" / "app.js").read_text(encoding="utf-8")
+        self.assertNotIn("style:", app_js)
+        self.assertIn("AbortController", app_js)
+        self.assertIn("hashchange", app_js)
+        self.assertIn("trapDrawerFocus", app_js)
 
 
 if __name__ == "__main__":
