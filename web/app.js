@@ -7,6 +7,21 @@
 
   const WORKSPACE_SECTIONS = ["overview", "documents", "research", "evidence", "meetings", "evaluation", "sources"];
 
+  // Resolve backend base URL:
+  // - If <meta name="vaidh-api-base"> is set, use it.
+  // - On localhost or on the backend origin itself, use same-origin "".
+  // - On a separate Render Static Site origin, route API calls to the live backend.
+  const API_BASE = (function () {
+    const meta = document.querySelector('meta[name="vaidh-api-base"]');
+    const configured = meta ? (meta.getAttribute("content") || "").trim().replace(/\/+$/, "") : "";
+    if (configured) return configured;
+    const host = window.location.hostname || "";
+    if (host === "127.0.0.1" || host === "localhost" || host === "nav-vaidh.onrender.com" || !host) {
+      return "";
+    }
+    return "https://nav-vaidh.onrender.com";
+  })();
+
   const state = {
     page: "welcome",
     matter: "client_a",
@@ -70,7 +85,8 @@
         if (v !== undefined && v !== null && String(v) !== "") qs.set(k, String(v));
       });
     }
-    const url = qs.toString() ? `${path}?${qs.toString()}` : path;
+    const rel = qs.toString() ? `${path}?${qs.toString()}` : path;
+    const url = `${API_BASE}${rel}`;
     const res = await fetch(url, { headers: { Accept: "application/json" }, signal });
     const data = await res.json().catch(() => ({ error: "Invalid JSON response." }));
     if (!res.ok) {
@@ -282,7 +298,7 @@
 
       // Original PDF embed when file exists
       if (d.has_pdf) {
-        const pdfUrl = `/api/pdf/${encodeURIComponent(docId)}?matter=${encodeURIComponent(state.matter)}&version=${encodeURIComponent(d.version_id || "")}`;
+        const pdfUrl = `${API_BASE}/api/pdf/${encodeURIComponent(docId)}?matter=${encodeURIComponent(state.matter)}&version=${encodeURIComponent(d.version_id || "")}`;
         frag.appendChild(el("div", { className: "flex-gap-8 mt-16" }, [
           el("a", { href: pdfUrl, target: "_blank", rel: "noopener", className: "btn btn--secondary btn--sm", textContent: "Open original PDF in new tab" }),
         ]));
@@ -1122,7 +1138,7 @@
   async function exportAuditJson() {
     showSourceFeedback("Preparing scoped audit export…");
     try {
-      const res = await fetch(`/api/export/audit?matter=${encodeURIComponent(state.matter)}`);
+      const res = await fetch(`${API_BASE}/api/export/audit?matter=${encodeURIComponent(state.matter)}`);
       if (!res.ok) throw new Error(`Export failed (${res.status})`);
       const blob = await res.blob();
       const url = URL.createObjectURL(blob);

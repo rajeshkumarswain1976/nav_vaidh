@@ -11,6 +11,7 @@ from __future__ import annotations
 import argparse
 import json
 import mimetypes
+import os
 import sys
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -33,6 +34,31 @@ def make_handler(service: VaidhService, config: AppConfig):
         def log_message(self, format: str, *args: Any) -> None:
             sys.stderr.write(f"[VAIDH] {self.address_string()} - {format % args}\n")
 
+        def _allowed_cors_origin(self) -> str:
+            origin = (self.headers.get("Origin") or "").strip().rstrip("/")
+            if not origin:
+                return ""
+            configured = os.environ.get("CORS_ALLOWED_ORIGINS", "").strip()
+            if configured:
+                allowed = [o.strip().rstrip("/") for o in configured.split(",") if o.strip()]
+                if "*" in allowed:
+                    return "*"
+                return origin if origin in allowed else ""
+            # Default: allow Render Static Site origins and local dev
+            if origin.endswith(".onrender.com") and origin.startswith("https://"):
+                return origin
+            if origin.startswith("http://127.0.0.1") or origin.startswith("http://localhost"):
+                return origin
+            return ""
+
+        def _send_cors_headers(self) -> None:
+            allow = self._allowed_cors_origin()
+            if allow:
+                self.send_header("Access-Control-Allow-Origin", allow)
+                self.send_header("Vary", "Origin")
+                self.send_header("Access-Control-Allow-Methods", "GET, HEAD, OPTIONS")
+                self.send_header("Access-Control-Allow-Headers", "Accept, Content-Type")
+
         def _send_security_headers(self) -> None:
             self.send_header("X-Content-Type-Options", "nosniff")
             self.send_header("X-Frame-Options", "DENY")
@@ -41,6 +67,7 @@ def make_handler(service: VaidhService, config: AppConfig):
                 "Content-Security-Policy",
                 "default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; frame-src 'self'; base-uri 'self'; frame-ancestors 'none'",
             )
+            self._send_cors_headers()
 
         def _send_bytes(self, body: bytes, content_type: str, status: HTTPStatus = HTTPStatus.OK, cache_control: str = "no-store", download_name: str = "") -> None:
             self.send_response(status)
@@ -115,7 +142,8 @@ def make_handler(service: VaidhService, config: AppConfig):
                     self.send_header("Content-Disposition", f'inline; filename="{filename}"')
                     self.send_header("Cache-Control", "no-store")
                     self.send_header("X-Content-Type-Options", "nosniff")
-                    self.send_header("X-Frame-Options", "SAMEORIGIN")
+                    self.send_header("Content-Security-Policy", "frame-ancestors 'self' https://*.onrender.com http://127.0.0.1:* http://localhost:*")
+                    self._send_cors_headers()
                     self.end_headers()
                     if self.command != "HEAD":
                         self.wfile.write(content)
@@ -235,6 +263,11 @@ def make_handler(service: VaidhService, config: AppConfig):
                 self._send_json({"error": str(exc), "code": "INVALID_REQUEST"}, HTTPStatus.BAD_REQUEST)
             except Exception as exc:  # pragma: no cover - defensive runtime boundary
                 self._send_json({"error": f"Internal server error: {type(exc).__name__}"}, HTTPStatus.INTERNAL_SERVER_ERROR)
+
+        def do_OPTIONS(self) -> None:
+            self.send_response(HTTPStatus.NO_CONTENT)
+            self._send_cors_headers()
+            self.end_headers()
 
         def do_HEAD(self) -> None:
             self.do_GET()
