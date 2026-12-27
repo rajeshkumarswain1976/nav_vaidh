@@ -737,9 +737,23 @@ a:hover {
 }
 
 .ws-section {
-  padding: 68px 0;
+  padding: 48px 0 64px;
   border-bottom: 1px solid var(--border);
   scroll-margin-top: 112px;
+  min-height: calc(100vh - 180px);
+}
+.ws-section[hidden] {
+  display: none !important;
+}
+.section-pager {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 32px;
+  padding-top: 20px;
+  border-top: 1px solid var(--border-subtle);
+  flex-wrap: wrap;
 }
 
 .ws-section--ivory { background: var(--ivory); }

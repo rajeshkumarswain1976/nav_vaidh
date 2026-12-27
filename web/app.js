@@ -385,6 +385,50 @@
     return { page: "welcome", section: null };
   }
 
+  function showWorkspaceSection(sectionId, options) {
+    const opts = options || {};
+    const section = WORKSPACE_SECTIONS.includes(sectionId) ? sectionId : "overview";
+    WORKSPACE_SECTIONS.forEach((id) => {
+      const node = document.getElementById(id);
+      if (node) node.hidden = (id !== section);
+    });
+    setActiveAnchor(section);
+    if (opts.updateHash !== false && window.location.hash !== `#${section}`) {
+      window.history.pushState({ page: "workspace", section }, "", `#${section}`);
+    }
+    window.scrollTo({ top: 0, behavior: opts.instant ? "auto" : "smooth" });
+  }
+
+  function initSectionPagers() {
+    const labels = {
+      overview: "Overview",
+      documents: "Documents & Jev",
+      research: "Legal Research & Groq",
+      evidence: "Evidence & Claims",
+      meetings: "Meetings & Minutes",
+      evaluation: "Evaluation",
+      sources: "Sources & Audit",
+    };
+    WORKSPACE_SECTIONS.forEach((id, idx) => {
+      const sec = document.getElementById(id);
+      if (!sec) return;
+      const container = sec.querySelector(".container");
+      if (!container || container.querySelector(".section-pager")) return;
+      const prevId = idx > 0 ? WORKSPACE_SECTIONS[idx - 1] : null;
+      const nextId = idx < WORKSPACE_SECTIONS.length - 1 ? WORKSPACE_SECTIONS[idx + 1] : null;
+      const pager = el("div", { className: "section-pager" }, [
+        prevId
+          ? el("button", { type: "button", className: "btn btn--secondary btn--sm", textContent: `← ${labels[prevId]}`, onClick: () => showWorkspaceSection(prevId) })
+          : el("span", {}),
+        el("span", { className: "muted-text mono", textContent: `Section ${idx + 1} of ${WORKSPACE_SECTIONS.length}` }),
+        nextId
+          ? el("button", { type: "button", className: "btn btn--primary btn--sm", textContent: `${labels[nextId]} →`, onClick: () => showWorkspaceSection(nextId) })
+          : el("button", { type: "button", className: "btn btn--secondary btn--sm", textContent: "Back to Overview", onClick: () => showWorkspaceSection("overview") }),
+      ]);
+      container.appendChild(pager);
+    });
+  }
+
   function showPage(page, targetSection, options) {
     const opts = options || {};
     const updateHash = opts.updateHash !== false;
@@ -401,14 +445,7 @@
       workspace.classList.add("is-active");
       document.title = "VAIDH — Legal Intelligence Workspace";
       if (skipLink) skipLink.setAttribute("href", "#workspace-main");
-      setActiveAnchor(section);
-      if (updateHash && window.location.hash !== `#${section}`) {
-        window.history.pushState({ page: "workspace", section }, "", `#${section}`);
-      }
-      window.requestAnimationFrame(() => {
-        const sec = document.getElementById(section);
-        if (sec) sec.scrollIntoView({ behavior: opts.instant ? "auto" : "smooth" });
-      });
+      showWorkspaceSection(section, { updateHash, instant: opts.instant });
       if (!opts.skipReload) loadWorkspaceData();
     } else {
       closeDrawer();
@@ -1193,15 +1230,7 @@
   }
 
   function initScrollSpy() {
-    const links = Array.from(document.querySelectorAll(".anchor-link"));
-    const sections = links.map((a) => document.getElementById(a.dataset.section)).filter(Boolean);
-    if (!("IntersectionObserver" in window) || !sections.length) return;
-    const observer = new IntersectionObserver((entries) => {
-      if (state.page !== "workspace") return;
-      const visible = entries.filter((en) => en.isIntersecting).sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top);
-      if (visible.length) setActiveAnchor(visible[0].target.id);
-    }, { rootMargin: "-130px 0px -55% 0px", threshold: 0.01 });
-    sections.forEach((sec) => observer.observe(sec));
+    // Sections are now presented as focused individual pages inside the Workspace.
   }
 
   async function runInlineJevTriage() {
@@ -1280,10 +1309,7 @@
         const secId = link.dataset.section;
         if (!secId) return;
         e.preventDefault();
-        setActiveAnchor(secId);
-        if (window.location.hash !== `#${secId}`) window.history.pushState({ page: "workspace", section: secId }, "", `#${secId}`);
-        const target = document.getElementById(secId);
-        if (target) target.scrollIntoView({ behavior: "smooth" });
+        showWorkspaceSection(secId);
       });
     });
     window.addEventListener("hashchange", () => {
@@ -1333,6 +1359,7 @@
 
   document.addEventListener("DOMContentLoaded", () => {
     bindEvents();
+    initSectionPagers();
     initScrollSpy();
     loadSystemStatus();
     const initial = parseRouteFromLocation();
