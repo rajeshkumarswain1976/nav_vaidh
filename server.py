@@ -121,6 +121,11 @@ def make_handler(service: VaidhService, config: AppConfig):
                         self.wfile.write(content)
                     return
 
+                if path == "/api/explain":
+                    q = self._q(params, "q", "").strip()
+                    self._send_json(service.explain_research_with_groq(self._q(params, "matter", ""), q))
+                    return
+
                 if path == "/api/decision/evaluate":
                     doc_id = self._q(params, "document_id", "").strip()
                     if not doc_id:

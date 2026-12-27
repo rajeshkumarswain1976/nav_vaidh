@@ -10,7 +10,7 @@ from __future__ import annotations
 import os
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Dict, Optional
+from typing import Any, Dict, Optional
 
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
@@ -33,6 +33,25 @@ def _load_dotenv_file(env_path: Path) -> Dict[str, str]:
     except OSError:
         return values
     return values
+
+
+_DOTENV_CACHE: Dict[str, Any] = {"mtime": -1.0, "values": {}}
+
+
+def get_live_setting(key: str, default: str = "") -> str:
+    """Read setting from OS environment or `.env`, auto-reloading when `.env` changes."""
+    if key in os.environ and os.environ[key].strip() != "":
+        return os.environ[key].strip()
+    env_path = PROJECT_ROOT / ".env"
+    try:
+        mtime = env_path.stat().st_mtime if env_path.is_file() else -1.0
+    except OSError:
+        mtime = -1.0
+    if mtime != _DOTENV_CACHE["mtime"]:
+        _DOTENV_CACHE["mtime"] = mtime
+        _DOTENV_CACHE["values"] = _load_dotenv_file(env_path) if mtime >= 0 else {}
+    val = _DOTENV_CACHE["values"].get(key, "")
+    return val if val != "" else default
 
 
 @dataclass(frozen=True)
@@ -102,7 +121,7 @@ def load_config(
         default_matter = "client_a"
 
     reranker_cfg = get_setting("VAIDH_DEFAULT_RERANKER", "A_all_negatives")
-    jev_enabled = get_setting("JEV_ENABLED", "false").lower() in ("1", "true", "yes")
+    jev_enabled = get_setting("JEV_ENABLED", "auto").lower() in ("1", "true", "yes")
     jev_api_key = get_setting("JEV_API_KEY", "")
     jev_endpoint = get_setting("JEV_ENDPOINT", "")
 

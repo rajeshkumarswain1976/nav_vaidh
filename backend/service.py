@@ -32,6 +32,7 @@ from backend.access_control import (
 )
 from backend.artifacts import ArtifactStore, load_artifacts
 from backend.config import AppConfig
+from backend.groq_client import GroqClient
 from backend.handoff_store import HandoffBundle
 from decision.decision_fusion import evaluate_document_decision
 from decision.jev_client import JevClient
@@ -118,6 +119,7 @@ class VaidhService:
     def __init__(self, config: AppConfig) -> None:
         self.config = config
         self.jev = JevClient(config)
+        self.groq = GroqClient()
         self.cache = ScopedCache()
         self._audit_lock = threading.Lock()
         self._audit_events: List[Dict[str, Any]] = []
@@ -356,6 +358,7 @@ class VaidhService:
             "hindi_contract_act_page_2_accepted": self._hindi_page2_accepted(),
             "ml_runtime": self.bundle.ml_runtime,
             "jev_status": self.jev.status(),
+            "groq_status": self.groq.status(),
             "assets": ASSET_MAP,
             "artifact_status": artifact_status,
             "cache_counts_by_matter": self.cache.stats(),
@@ -659,6 +662,23 @@ class VaidhService:
         result = evaluate_document_decision(safe_meta, self.jev)
         self._record_audit(normalize_matter(matter_id), "decision_triage", document_id, f"mode={result['mode']} status={result['ensemble']['status']}")
         return result
+
+    def explain_research_with_groq(self, matter_id: str, query: str) -> Dict[str, Any]:
+        """Optional evidence-constrained explanation via Groq (never replaces retrieval)."""
+        matter = normalize_matter(matter_id)
+        st = self.groq.status()
+        if not st["configured"]:
+            return {
+                "status": "unavailable",
+                "groq_status": st,
+                "explanation": None,
+                "reason": "Paste GROQ_API_KEY into .env to activate optional Groq explanations (auto-reloads with no restart).",
+            }
+        research = self.run_research(matter, query)
+        passages = list(research.get("supporting_evidence", [])) + list(research.get("opposing_or_limiting_evidence", []))
+        out = self.groq.explain_evidence(query, passages, MATTER_LABELS[matter])
+        self._record_audit(matter, "groq_explain", (query or "")[:60], f"status={out['status']}")
+        return out
 
     # ------------------------------------------------------------------
     # 3. Legal Research (Real BM25 + Exported Q01-Q10 + Graph BFS)
