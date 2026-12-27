@@ -1,0 +1,12 @@
+# Local environment & private matter data (never commit)
+.env
+artifacts/
+
+# Python cache
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+
+# macOS metadata
+.DS_Store

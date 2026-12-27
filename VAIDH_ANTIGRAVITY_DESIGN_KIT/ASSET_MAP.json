@@ -1,0 +1,48 @@
+{
+  "kit": "VAIDH Antigravity Design Kit",
+  "image_source": "a_wide_collage_moodboard_style_composite_image_8.png",
+  "assets": [
+    {
+      "filename": "01_welcome_courthouse.jpg",
+      "use": "Welcome page hero: classical courthouse exterior"
+    },
+    {
+      "filename": "02_documents_law_library.jpg",
+      "use": "Document Intelligence: law library and legal volumes"
+    },
+    {
+      "filename": "03_legal_research_evidence_desk.jpg",
+      "use": "Legal Research: legal papers, pen and evidence desk"
+    },
+    {
+      "filename": "04_courtroom_workspace.jpg",
+      "use": "Workspace atmosphere: formal empty courtroom"
+    },
+    {
+      "filename": "05_claim_verification_justice_scales.jpg",
+      "use": "Evidence Review and claim verification: justice scales"
+    },
+    {
+      "filename": "06_legal_reference_open_books.jpg",
+      "use": "Legal research supporting visual: open law books"
+    },
+    {
+      "filename": "07_meeting_intelligence_boardroom.jpg",
+      "use": "Meeting Intelligence: formal modern boardroom"
+    },
+    {
+      "filename": "08_workspace_architecture_columns.jpg",
+      "use": "Workspace section divider / subtle architectural background"
+    }
+  ],
+  "page_count": 2,
+  "workspace_sections": [
+    "Workspace Overview",
+    "Document Intelligence",
+    "Legal Research",
+    "Evidence Review & Claim Verification",
+    "Meeting Intelligence & Minutes",
+    "Evaluation & Dependability",
+    "Sources & Audit Trail"
+  ]
+}

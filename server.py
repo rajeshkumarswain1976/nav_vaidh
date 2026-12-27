@@ -1,0 +1,256 @@
+#!/usr/bin/env python3
+"""Local HTTP server for the VAIDH two-page legal intelligence application.
+
+Runs using Python 3 standard library only (zero external runtime installs).
+Serves both the REST API backed by `backend.service.VaidhService` and the
+static frontend assets from `web/` and `assets/vaidh/`.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import mimetypes
+import sys
+from http import HTTPStatus
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from typing import Any, Dict
+from urllib.parse import parse_qs, urlparse
+
+from backend.access_control import MatterAccessError
+from backend.config import AppConfig, load_config
+from backend.service import VaidhService
+
+
+def make_handler(service: VaidhService, config: AppConfig):
+    web_root = config.web_dir.resolve()
+    assets_root = config.assets_dir.resolve()
+
+    class VaidhHandler(BaseHTTPRequestHandler):
+        server_version = "VAIDH/1.0"
+
+        def log_message(self, format: str, *args: Any) -> None:
+            sys.stderr.write(f"[VAIDH] {self.address_string()} - {format % args}\n")
+
+        def _send_security_headers(self) -> None:
+            self.send_header("X-Content-Type-Options", "nosniff")
+            self.send_header("X-Frame-Options", "DENY")
+            self.send_header("Referrer-Policy", "same-origin")
+            self.send_header(
+                "Content-Security-Policy",
+                "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'; base-uri 'self'; frame-ancestors 'none'",
+            )
+
+        def _send_json(self, payload: Dict[str, Any], status: HTTPStatus = HTTPStatus.OK, download_name: str = "") -> None:
+            body = json.dumps(payload, indent=2, ensure_ascii=False).encode("utf-8")
+            self.send_response(status)
+            self.send_header("Content-Type", "application/json; charset=utf-8")
+            self.send_header("Content-Length", str(len(body)))
+            self.send_header("Cache-Control", "no-store")
+            if download_name:
+                self.send_header("Content-Disposition", f'attachment; filename="{download_name}"')
+            self._send_security_headers()
+            self.end_headers()
+            self.wfile.write(body)
+
+        def _send_file(self, base_dir: Path, rel_path: str) -> None:
+            target = (base_dir / rel_path).resolve()
+            try:
+                target.relative_to(base_dir)
+            except ValueError:
+                self._send_json({"error": "Forbidden path."}, HTTPStatus.FORBIDDEN)
+                return
+            if not target.is_file():
+                self._send_json({"error": "Not found."}, HTTPStatus.NOT_FOUND)
+                return
+            mime, _ = mimetypes.guess_type(str(target))
+            content = target.read_bytes()
+            self.send_response(HTTPStatus.OK)
+            self.send_header("Content-Type", f"{mime or 'application/octet-stream'}")
+            self.send_header("Content-Length", str(len(content)))
+            if target.suffix.lower() in (".jpg", ".jpeg", ".png", ".webp"):
+                self.send_header("Cache-Control", "public, max-age=86400")
+            else:
+                self.send_header("Cache-Control", "no-cache")
+            self._send_security_headers()
+            self.end_headers()
+            self.wfile.write(content)
+
+        def _q(self, params: Dict[str, list], key: str, default: str = "") -> str:
+            vals = params.get(key)
+            return vals[0] if vals else default
+
+        def _dispatch_api(self, path: str, params: Dict[str, list]) -> None:
+            try:
+                if path == "/api/status":
+                    self._send_json(service.get_system_status())
+                    return
+
+                if path == "/api/overview":
+                    self._send_json(service.get_overview(self._q(params, "matter", "")))
+                    return
+
+                if path == "/api/documents":
+                    self._send_json(
+                        service.get_documents(
+                            matter_id=self._q(params, "matter", ""),
+                            doc_type=self._q(params, "type", ""),
+                            language=self._q(params, "language", ""),
+                            version=self._q(params, "version", ""),
+                            query=self._q(params, "q", ""),
+                        )
+                    )
+                    return
+
+                if path.startswith("/api/documents/"):
+                    doc_id = path[len("/api/documents/"):].strip("/")
+                    self._send_json(
+                        service.get_document_detail(
+                            matter_id=self._q(params, "matter", ""),
+                            document_id=doc_id,
+                            version_id=self._q(params, "version", "") or None,
+                        )
+                    )
+                    return
+
+                if path == "/api/research":
+                    graph_flag = self._q(params, "graph", "false").lower() in ("1", "true", "yes")
+                    self._send_json(
+                        service.run_research(
+                            matter_id=self._q(params, "matter", ""),
+                            query=self._q(params, "q", ""),
+                            method=self._q(params, "method", "hybrid_rrf_rerank"),
+                            reranker=self._q(params, "reranker", ""),
+                            court=self._q(params, "court", ""),
+                            date_filter=self._q(params, "date", ""),
+                            doc_type=self._q(params, "type", ""),
+                            include_graph=graph_flag,
+                        )
+                    )
+                    return
+
+                if path == "/api/evidence":
+                    self._send_json(
+                        service.get_evidence_review(
+                            matter_id=self._q(params, "matter", ""),
+                            selected_version=self._q(params, "version", "") or None,
+                        )
+                    )
+                    return
+
+                if path == "/api/meetings":
+                    self._send_json(service.get_meetings(self._q(params, "matter", "")))
+                    return
+
+                if path == "/api/evaluation":
+                    self._send_json(service.get_evaluation(self._q(params, "matter", "")))
+                    return
+
+                if path == "/api/sources":
+                    raw_offset = self._q(params, "offset", "0")
+                    raw_limit = self._q(params, "limit", "25")
+                    try:
+                        offset = int(raw_offset)
+                        limit = int(raw_limit)
+                    except ValueError:
+                        offset, limit = 0, 25
+                    self._send_json(
+                        service.get_sources(
+                            matter_id=self._q(params, "matter", ""),
+                            query=self._q(params, "q", ""),
+                            offset=offset,
+                            limit=limit,
+                        )
+                    )
+                    return
+
+                if path == "/api/resolve-source":
+                    source_id = self._q(params, "source_id", "").strip()
+                    if not source_id:
+                        self._send_json({"error": "source_id is required."}, HTTPStatus.BAD_REQUEST)
+                        return
+                    self._send_json(
+                        service.resolve_source(
+                            matter_id=self._q(params, "matter", ""),
+                            source_id=source_id,
+                            version_id=self._q(params, "version", "") or None,
+                        )
+                    )
+                    return
+
+                if path == "/api/export/audit":
+                    matter = self._q(params, "matter", "")
+                    payload = service.export_scoped_audit(matter)
+                    self._send_json(
+                        payload,
+                        HTTPStatus.OK,
+                        download_name=f"vaidh_audit_{payload['matter_id']}.json",
+                    )
+                    return
+
+                self._send_json({"error": f"Unknown API endpoint: {path}"}, HTTPStatus.NOT_FOUND)
+            except MatterAccessError as exc:
+                self._send_json({"error": str(exc), "code": "MATTER_ACCESS_DENIED"}, HTTPStatus.FORBIDDEN)
+            except ValueError as exc:
+                self._send_json({"error": str(exc), "code": "INVALID_REQUEST"}, HTTPStatus.BAD_REQUEST)
+            except Exception as exc:  # pragma: no cover - defensive runtime boundary
+                self._send_json({"error": f"Internal server error: {type(exc).__name__}"}, HTTPStatus.INTERNAL_SERVER_ERROR)
+
+        def do_GET(self) -> None:
+            parsed = urlparse(self.path)
+            path = parsed.path
+            params = parse_qs(parsed.query, keep_blank_values=False)
+
+            if path.startswith("/api/"):
+                self._dispatch_api(path, params)
+                return
+
+            if path.startswith("/assets/vaidh/"):
+                rel = path[len("/assets/vaidh/"):]
+                self._send_file(assets_root, rel)
+                return
+
+            if path in ("/", "/index.html", "/welcome", "/workspace"):
+                self._send_file(web_root, "index.html")
+                return
+
+            rel = path.lstrip("/")
+            if rel in ("styles.css", "app.js"):
+                self._send_file(web_root, rel)
+                return
+
+            self._send_json({"error": "Not found."}, HTTPStatus.NOT_FOUND)
+
+    return VaidhHandler
+
+
+def build_server(config: AppConfig) -> ThreadingHTTPServer:
+    service = VaidhService(config)
+    handler = make_handler(service, config)
+    return ThreadingHTTPServer((config.host, config.port), handler)
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description="Run the VAIDH local web application.")
+    parser.add_argument("--artifact-root", default=None, help="Path to VAIDH backend handoff artifacts.")
+    parser.add_argument("--port", type=int, default=None, help="HTTP port to listen on (default: 8080).")
+    args = parser.parse_args()
+
+    config = load_config(artifact_root_override=args.artifact_root, port_override=args.port)
+    server = build_server(config)
+    print(f"VAIDH running at http://{config.host}:{config.port}")
+    if config.artifact_root:
+        print(f"Artifact root: {config.artifact_root}")
+    else:
+        print("Artifact root: Not configured (running in honest awaiting-artifacts mode)")
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        print("\nShutting down VAIDH server.")
+    finally:
+        server.server_close()
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,647 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>VAIDH — Evidence-Grounded Legal Intelligence</title>
+  <meta name="description" content="VAIDH is an evidence-grounded legal research and case intelligence workspace with matter-level isolation and verifiable citations.">
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <a class="skip-link" href="#main-content">Skip to main content</a>
+
+  <!-- =================================================================== -->
+  <!-- PAGE 1: WELCOME                                                     -->
+  <!-- =================================================================== -->
+  <div id="page-welcome" class="page-view is-active" data-page="welcome">
+    <header class="welcome-header">
+      <div class="container welcome-header__inner">
+        <a href="#welcome" class="brand brand--light" aria-label="VAIDH home">
+          <span class="brand__mark" aria-hidden="true"></span>
+          <span class="brand__text">
+            <span class="brand__wordmark">VAIDH</span>
+            <span class="brand__sub">Legal Intelligence</span>
+          </span>
+        </a>
+        <div class="welcome-header__actions">
+          <span class="header-descriptor">Evidence-Grounded Case Workspace</span>
+          <button type="button" class="btn btn--brass" data-action="enter-workspace">
+            Enter Workspace
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <main id="main-content">
+      <section class="hero" aria-labelledby="welcome-headline">
+        <div class="hero__media">
+          <img
+            src="/assets/vaidh/01_welcome_courthouse.jpg"
+            alt="Classical stone courthouse facade with tall fluted columns bathed in warm dusk light"
+            class="hero__img"
+          >
+          <div class="hero__scrim" aria-hidden="true"></div>
+        </div>
+        <div class="container hero__content">
+          <p class="eyebrow eyebrow--brass">Evidence-First Legal Workbench</p>
+          <h1 id="welcome-headline" class="hero__title">
+            Understand the law. Examine the evidence. Make informed decisions.
+          </h1>
+          <p class="hero__lead">
+            VAIDH brings document processing, legal corpus retrieval, claim verification,
+            meeting-role classification, and immutable source traceability into one calm,
+            matter-isolated workspace. It surfaces uncertainty plainly and abstains when
+            evidence is insufficient.
+          </p>
+          <div class="hero__cta-row">
+            <button type="button" class="btn btn--primary-light btn--lg" data-action="enter-workspace">
+              Enter Workspace
+              <span aria-hidden="true" class="btn__arrow">&rarr;</span>
+            </button>
+            <span id="welcome-artifact-pill" class="status-pill status-pill--subtle">
+              Checking workspace artifacts&hellip;
+            </span>
+          </div>
+        </div>
+      </section>
+
+      <section class="welcome-band welcome-band--ivory" aria-labelledby="capabilities-heading">
+        <div class="container">
+          <div class="section-intro-row">
+            <p class="eyebrow">Core Capabilities</p>
+            <h2 id="capabilities-heading" class="serif-h2">Three disciplines inside one continuous workspace</h2>
+          </div>
+          <div class="capability-grid">
+            <article class="capability-item">
+              <span class="capability-item__index">01</span>
+              <h3 class="serif-h3">Legal Research</h3>
+              <p>
+                Structured retrieval across authorized legal corpora and matter records,
+                with supporting and limiting passages, abstention when evidence is absent,
+                and source-backed relationships only.
+              </p>
+            </article>
+            <article class="capability-item">
+              <span class="capability-item__index">02</span>
+              <h3 class="serif-h3">Evidence Review</h3>
+              <p>
+                Side-by-side payment comparison across immutable document versions alongside
+                claim verification outcomes &mdash; <em>Supported</em>, <em>Unsupported</em>,
+                or <em>Needs Review</em> &mdash; without forced certainty.
+              </p>
+            </article>
+            <article class="capability-item">
+              <span class="capability-item__index">03</span>
+              <h3 class="serif-h3">Meeting Intelligence</h3>
+              <p>
+                Matter-isolated transcript spans classified into twelve structured roles,
+                distilled into actionable minutes where missing owners and deadlines stay
+                explicitly marked <em>Not stated</em>.
+              </p>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <section class="welcome-band welcome-band--white" aria-labelledby="principles-heading">
+        <div class="container">
+          <div class="principles-layout">
+            <div class="principles-layout__lead">
+              <p class="eyebrow">Evidence-First Principles</p>
+              <h2 id="principles-heading" class="serif-h2">Built to show proof &mdash; and its limits</h2>
+              <p class="muted-text">
+                VAIDH is a research and case-analysis workbench, not a legal-advice chatbot.
+                Every displayed metric, citation, and verdict is bound strictly to verified
+                backend artifacts.
+              </p>
+            </div>
+            <ul class="principles-list">
+              <li>
+                <strong>Strict Matter Isolation</strong>
+                <span>Client A private files, transcripts, minutes, and caches are enforced on the backend and never visible to Client B or Public Library.</span>
+              </li>
+              <li>
+                <strong>Immutable Version Traceability</strong>
+                <span>Current Client A responses default to v2 while historical v1 citations remain resolvable with a clear newer-version notice.</span>
+              </li>
+              <li>
+                <strong>Honest Abstention</strong>
+                <span>Missing dates stay <em>Not stated</em>, unverified claims stay <em>Needs Review</em>, and absent artifacts never produce simulated data.</span>
+              </li>
+              <li>
+                <strong>Verifiable Citations</strong>
+                <span>Every source opens its exact authorized version, page, or transcript span through the backend source resolver.</span>
+              </li>
+            </ul>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <div class="container site-footer__inner">
+        <span class="brand__wordmark brand__wordmark--sm">VAIDH</span>
+        <span class="footer-note">Evidence-grounded legal intelligence workspace &middot; Two-page local edition</span>
+      </div>
+    </footer>
+  </div>
+
+  <!-- =================================================================== -->
+  <!-- PAGE 2: CONTINUOUS WORKSPACE                                        -->
+  <!-- =================================================================== -->
+  <div id="page-workspace" class="page-view" data-page="workspace" hidden>
+    <header class="ws-header" id="ws-header">
+      <div class="container ws-header__top">
+        <div class="ws-header__brand-group">
+          <button type="button" class="brand brand--dark brand-btn" data-action="back-welcome" title="Return to Welcome page">
+            <span class="brand__mark brand__mark--dark" aria-hidden="true"></span>
+            <span class="brand__text">
+              <span class="brand__wordmark">VAIDH</span>
+              <span class="brand__sub">Workspace</span>
+            </span>
+          </button>
+          <span id="ws-artifact-badge" class="status-pill status-pill--pending">
+            Artifacts: checking&hellip;
+          </span>
+        </div>
+
+        <div class="ws-header__controls">
+          <label class="matter-control" for="matter-selector">
+            <span class="matter-control__label">Active Matter</span>
+            <select id="matter-selector" class="select-input select-input--matter" aria-label="Select active matter scope">
+              <option value="client_a">Client A</option>
+              <option value="client_b">Client B</option>
+              <option value="public">Public Library</option>
+            </select>
+          </label>
+          <button type="button" class="btn btn--ghost btn--sm" data-action="back-welcome">
+            Welcome
+          </button>
+        </div>
+      </div>
+
+      <nav class="anchor-nav" aria-label="Workspace section navigation">
+        <div class="container anchor-nav__inner">
+          <a href="#overview" class="anchor-link is-active" data-section="overview">Overview</a>
+          <a href="#documents" class="anchor-link" data-section="documents">Documents</a>
+          <a href="#research" class="anchor-link" data-section="research">Legal Research</a>
+          <a href="#evidence" class="anchor-link" data-section="evidence">Evidence &amp; Claims</a>
+          <a href="#meetings" class="anchor-link" data-section="meetings">Meetings</a>
+          <a href="#evaluation" class="anchor-link" data-section="evaluation">Evaluation</a>
+          <a href="#sources" class="anchor-link" data-section="sources">Sources &amp; Audit</a>
+        </div>
+      </nav>
+    </header>
+
+    <main id="workspace-main" class="ws-main">
+      <!-- Live status bar for matter switches and accessibility -->
+      <div id="live-announcer" class="sr-only" aria-live="polite" aria-atomic="true"></div>
+
+      <!-- --------------------------------------------------------------- -->
+      <!-- SECTION 1: WORKSPACE OVERVIEW                                   -->
+      <!-- --------------------------------------------------------------- -->
+      <section id="overview" class="ws-section ws-section--ivory" aria-labelledby="heading-overview">
+        <div class="container">
+          <div class="section-header section-header--split">
+            <div class="section-header__copy">
+              <p class="eyebrow">01 &middot; Workspace Overview</p>
+              <h1 id="heading-overview" class="serif-h1">Matter context &amp; readiness</h1>
+              <p class="section-lead" id="overview-matter-desc">
+                Active matter scope controls every query, citation, document preview, and export on this page.
+              </p>
+            </div>
+            <figure class="editorial-thumb editorial-thumb--subtle">
+              <img
+                src="/assets/vaidh/08_workspace_architecture_columns.jpg"
+                alt="Sunlit classical stone architectural columns casting quiet geometric shadows"
+                loading="lazy"
+              >
+            </figure>
+          </div>
+
+          <div class="summary-grid">
+            <div class="panel">
+              <div class="panel__eyebrow">Shared Public Corpus</div>
+              <div class="stat-row">
+                <div class="stat-item">
+                  <span class="stat-item__value" id="ov-public-docs">&mdash;</span>
+                  <span class="stat-item__label">Public documents</span>
+                </div>
+                <div class="stat-item">
+                  <span class="stat-item__value" id="ov-public-sources">&mdash;</span>
+                  <span class="stat-item__label">Public registry sources</span>
+                </div>
+              </div>
+              <p class="panel__note" id="ov-public-note">Shared statutes and public records available across all matter scopes.</p>
+            </div>
+
+            <div class="panel panel--accent-navy">
+              <div class="panel__eyebrow">Selected Matter Scope &mdash; <span id="ov-selected-label">Client A</span></div>
+              <div class="stat-row">
+                <div class="stat-item">
+                  <span class="stat-item__value" id="ov-private-docs">&mdash;</span>
+                  <span class="stat-item__label">Matter-private docs</span>
+                </div>
+                <div class="stat-item">
+                  <span class="stat-item__value" id="ov-private-sources">&mdash;</span>
+                  <span class="stat-item__label">Authorized sources</span>
+                </div>
+              </div>
+              <p class="panel__note" id="ov-matter-note">Private matter counts are kept strictly separate from shared corpus counts.</p>
+            </div>
+          </div>
+
+          <div class="overview-lower">
+            <div class="panel">
+              <h2 class="panel__title">Manual-review &amp; readiness notices</h2>
+              <div id="ov-notices" class="notice-stack">
+                <p class="muted-text">Loading notices&hellip;</p>
+              </div>
+            </div>
+            <div class="panel">
+              <h2 class="panel__title">Recent scoped activity</h2>
+              <ul id="ov-activity" class="activity-list">
+                <li class="muted-text">Loading activity&hellip;</li>
+              </ul>
+            </div>
+          </div>
+
+          <details class="disclosure" id="artifact-diagnostics">
+            <summary>Startup artifact validation &amp; connection manifest</summary>
+            <div class="disclosure__body">
+              <p class="muted-text" id="artifact-root-summary">Checking artifact directory&hellip;</p>
+              <div class="table-wrap">
+                <table class="data-table">
+                  <thead>
+                    <tr>
+                      <th>Artifact</th>
+                      <th>Module</th>
+                      <th>Status</th>
+                      <th>Path / Expected Candidates</th>
+                    </tr>
+                  </thead>
+                  <tbody id="artifact-manifest-body"></tbody>
+                </table>
+              </div>
+            </div>
+          </details>
+        </div>
+      </section>
+
+      <!-- --------------------------------------------------------------- -->
+      <!-- SECTION 2: DOCUMENT INTELLIGENCE                                -->
+      <!-- --------------------------------------------------------------- -->
+      <section id="documents" class="ws-section ws-section--white" aria-labelledby="heading-documents">
+        <div class="container">
+          <div class="section-header section-header--split">
+            <div class="section-header__copy">
+              <p class="eyebrow">02 &middot; Document Intelligence</p>
+              <h2 id="heading-documents" class="serif-h2">Indexed documents &amp; version lineage</h2>
+              <p class="section-lead">
+                Browse authorized files, filter by type, language, or version, and inspect page-level
+                OCR, NER, duplicate aliases, and version lineage inside a side panel.
+              </p>
+            </div>
+            <figure class="editorial-thumb">
+              <img
+                src="/assets/vaidh/02_documents_law_library.jpg"
+                alt="Dark wood law library shelves lined with bound legal volumes beside a brass desk lamp"
+                loading="lazy"
+              >
+            </figure>
+          </div>
+
+          <div class="policy-banner policy-banner--review" id="hindi-ocr-banner">
+            <span class="badge badge--review">Review required</span>
+            <span>
+              <strong>Hindi Contract Act &mdash; Page 2:</strong> Remains marked <em>Review required</em>
+              until an accepted OCR/visual validation artifact is connected.
+            </span>
+          </div>
+
+          <div class="filter-bar" role="search" aria-label="Filter documents">
+            <input type="search" id="doc-filter-q" class="text-input" placeholder="Search filename or document ID">
+            <select id="doc-filter-type" class="select-input" aria-label="Filter by document type">
+              <option value="">All types</option>
+            </select>
+            <select id="doc-filter-lang" class="select-input" aria-label="Filter by language">
+              <option value="">All languages</option>
+            </select>
+            <select id="doc-filter-version" class="select-input" aria-label="Filter by version">
+              <option value="">All versions</option>
+            </select>
+            <button type="button" class="btn btn--secondary" id="doc-filter-apply">Apply</button>
+          </div>
+
+          <div id="documents-state" class="state-box state-box--pending" hidden></div>
+
+          <div class="table-wrap" id="documents-table-wrap" hidden>
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Filename</th>
+                  <th>Matter</th>
+                  <th>Type</th>
+                  <th>Language</th>
+                  <th>Version</th>
+                  <th>Status</th>
+                  <th>Action</th>
+                </tr>
+              </thead>
+              <tbody id="documents-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- --------------------------------------------------------------- -->
+      <!-- SECTION 3: LEGAL RESEARCH                                       -->
+      <!-- --------------------------------------------------------------- -->
+      <section id="research" class="ws-section ws-section--ivory" aria-labelledby="heading-research">
+        <div class="container">
+          <div class="section-header section-header--split">
+            <div class="section-header__copy">
+              <p class="eyebrow">03 &middot; Legal Research</p>
+              <h2 id="heading-research" class="serif-h2">Corpus retrieval &amp; evidence-grounded synthesis</h2>
+              <p class="section-lead">
+                Query authorized sources with supporting and opposing evidence separated clearly.
+                Retrieved text is presented for review &mdash; never as a definitive legal conclusion.
+              </p>
+            </div>
+            <figure class="editorial-thumb">
+              <img
+                src="/assets/vaidh/03_legal_research_evidence_desk.jpg"
+                alt="Legal papers and fountain pen on a dark study desk beside brass balance scales"
+                loading="lazy"
+              >
+            </figure>
+          </div>
+
+          <form id="research-form" class="research-panel">
+            <div class="research-input-row">
+              <label for="research-query" class="sr-only">Legal research query</label>
+              <input
+                type="search"
+                id="research-query"
+                class="text-input text-input--lg"
+                placeholder="Enter a legal or evidentiary question (e.g., Q10 petition-derived query)"
+              >
+              <button type="submit" class="btn btn--primary">Search Evidence</button>
+            </div>
+
+            <div class="example-queries">
+              <span class="example-queries__label">Examples:</span>
+              <button type="button" class="chip-btn" data-query="Q10">Q10 (petition-derived)</button>
+              <button type="button" class="chip-btn" data-query="payment terms default notice">Payment &amp; notice</button>
+              <button type="button" class="chip-btn" data-query="Section 73 contract breach compensation">Contract breach damages</button>
+            </div>
+
+            <div class="research-filters">
+              <input type="text" id="res-court" class="text-input" placeholder="Court filter">
+              <input type="text" id="res-date" class="text-input" placeholder="Date / year filter">
+              <input type="text" id="res-type" class="text-input" placeholder="Document type">
+              <select id="res-method" class="select-input" aria-label="Retrieval method">
+                <option value="hybrid_rrf_rerank">Hybrid (BM25 + Dense + RRF + Rerank)</option>
+                <option value="bm25">BM25 Lexical</option>
+                <option value="dense">Dense Vector</option>
+              </select>
+              <select id="res-reranker" class="select-input" aria-label="Reranker configuration">
+                <option value="A_all_negatives">Reranker A (A_all_negatives)</option>
+                <option value="B_hard_negatives">Reranker B (comparison)</option>
+              </select>
+              <label class="checkbox-label">
+                <input type="checkbox" id="res-graph">
+                <span>Optional graph expansion</span>
+              </label>
+            </div>
+          </form>
+
+          <div id="research-results" class="research-results">
+            <div class="state-box">
+              Enter a query above to retrieve authorized passages under the active matter scope.
+              When artifacts are absent or evidence is insufficient, VAIDH abstains explicitly.
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- --------------------------------------------------------------- -->
+      <!-- SECTION 4: EVIDENCE REVIEW & CLAIM VERIFICATION                 -->
+      <!-- --------------------------------------------------------------- -->
+      <section id="evidence" class="ws-section ws-section--white" aria-labelledby="heading-evidence">
+        <div class="container">
+          <div class="section-header section-header--split">
+            <div class="section-header__copy">
+              <p class="eyebrow">04 &middot; Evidence Review &amp; Claim Verification</p>
+              <h2 id="heading-evidence" class="serif-h2">Payment comparison &amp; nine claim checks</h2>
+              <p class="section-lead">
+                Amounts, dates, and statuses come dynamically from source documents. Missing petition
+                dates stay <em>Not stated</em>, and uncertain claims stay <em>Needs Review</em>.
+              </p>
+            </div>
+            <figure class="editorial-thumb">
+              <img
+                src="/assets/vaidh/05_claim_verification_justice_scales.jpg"
+                alt="Brass scales of justice balanced on a dark wooden table against a midnight navy backdrop"
+                loading="lazy"
+              >
+            </figure>
+          </div>
+
+          <div class="version-toolbar">
+            <div class="version-toolbar__left">
+              <label for="ev-version-select" class="field-label">Document response version</label>
+              <select id="ev-version-select" class="select-input">
+                <option value="v2">v2 (current default)</option>
+                <option value="v1">v1 (historical immutable)</option>
+              </select>
+            </div>
+            <div id="ev-version-notice" class="version-notice" hidden></div>
+          </div>
+
+          <div class="subblock">
+            <h3 class="serif-h3">Payment comparison</h3>
+            <div id="ev-payments-container">
+              <div class="state-box state-box--pending">Loading payment comparison&hellip;</div>
+            </div>
+          </div>
+
+          <div class="subblock">
+            <div class="subblock__head">
+              <h3 class="serif-h3">Claim verification checks</h3>
+              <div class="outcome-legend" aria-label="Allowed claim outcome labels">
+                <span class="badge badge--supported">Supported</span>
+                <span class="badge badge--unsupported">Unsupported</span>
+                <span class="badge badge--review">Needs Review</span>
+              </div>
+            </div>
+            <div id="ev-claims-container">
+              <div class="state-box state-box--pending">Loading claim verification checks&hellip;</div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- --------------------------------------------------------------- -->
+      <!-- SECTION 5: MEETING INTELLIGENCE & MINUTES                       -->
+      <!-- --------------------------------------------------------------- -->
+      <section id="meetings" class="ws-section ws-section--ivory" aria-labelledby="heading-meetings">
+        <div class="container">
+          <div class="section-header section-header--split">
+            <div class="section-header__copy">
+              <p class="eyebrow">05 &middot; Meeting Intelligence &amp; Minutes</p>
+              <h2 id="heading-meetings" class="serif-h2">Transcript spans, roles &amp; structured minutes</h2>
+              <p class="section-lead">
+                Client A meetings are strictly restricted to Client A scope. Every extracted item links
+                back to its transcript span, with absent owners and deadlines labeled <em>Not stated</em>.
+              </p>
+            </div>
+            <figure class="editorial-thumb">
+              <img
+                src="/assets/vaidh/07_meeting_intelligence_boardroom.jpg"
+                alt="Formal dark modern boardroom table lined with executive leather chairs"
+                loading="lazy"
+              >
+            </figure>
+          </div>
+
+          <div id="meetings-container">
+            <div class="state-box state-box--pending">Loading meeting scope&hellip;</div>
+          </div>
+
+          <details class="disclosure">
+            <summary>Twelve meeting-role taxonomy &amp; model evaluation details</summary>
+            <div class="disclosure__body">
+              <p class="muted-text">
+                Configured classification schema for authorized meeting transcript spans:
+              </p>
+              <div id="meeting-roles-list" class="role-grid"></div>
+              <div id="meeting-eval-detail" class="disclosure__sub muted-text">
+                Classifier evaluation metrics are not connected (awaiting Task 10/11 artifacts).
+              </div>
+            </div>
+          </details>
+        </div>
+      </section>
+
+      <!-- --------------------------------------------------------------- -->
+      <!-- SECTION 6: EVALUATION & DEPENDABILITY                           -->
+      <!-- --------------------------------------------------------------- -->
+      <section id="evaluation" class="ws-section ws-section--white" aria-labelledby="heading-evaluation">
+        <div class="container">
+          <div class="section-divider-media">
+            <img
+              src="/assets/vaidh/04_courtroom_workspace.jpg"
+              alt="Empty wood-paneled formal courtroom interior lit by warm wall sconces"
+              loading="lazy"
+            >
+            <div class="section-divider-media__scrim" aria-hidden="true"></div>
+            <span class="section-divider-media__caption">Evaluation &amp; Dependability &middot; Reproducible Evidence Benchmarks</span>
+          </div>
+
+          <div class="section-header">
+            <p class="eyebrow">06 &middot; Evaluation &amp; Dependability</p>
+            <h2 id="heading-evaluation" class="serif-h2">Metrics, regression status &amp; known limitations</h2>
+            <p class="section-lead">
+              Displays verified results from the Task 11 regression report when connected. Cache timings
+              are scoped strictly to benchmarked retrieval calls, never presented as a general app speedup.
+            </p>
+          </div>
+
+          <div id="evaluation-container">
+            <div class="state-box state-box--pending">Loading evaluation report&hellip;</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- --------------------------------------------------------------- -->
+      <!-- SECTION 7: SOURCES & AUDIT TRAIL                                -->
+      <!-- --------------------------------------------------------------- -->
+      <section id="sources" class="ws-section ws-section--ivory" aria-labelledby="heading-sources">
+        <div class="container">
+          <div class="section-header section-header--split">
+            <div class="section-header__copy">
+              <p class="eyebrow">07 &middot; Sources &amp; Audit Trail</p>
+              <h2 id="heading-sources" class="serif-h2">Unified evidence registry &amp; resolver</h2>
+              <p class="section-lead">
+                Every citation resolves through the backend permission guard to its immutable source
+                version, page, or transcript span. Exports strictly obey the active matter scope.
+              </p>
+            </div>
+            <figure class="editorial-thumb">
+              <img
+                src="/assets/vaidh/06_legal_reference_open_books.jpg"
+                alt="Open law reference book on a sunlit wooden desk before shelved legal volumes"
+                loading="lazy"
+              >
+            </figure>
+          </div>
+
+          <div class="filter-bar">
+            <input type="search" id="src-search" class="text-input" placeholder="Search source ID, document ID, or passage">
+            <button type="button" class="btn btn--secondary" id="src-search-btn">Search Registry</button>
+            <input type="text" id="src-resolve-id" class="text-input" placeholder="Resolve exact Source ID">
+            <button type="button" class="btn btn--primary" id="src-resolve-btn">Resolve Citation</button>
+            <button type="button" class="btn btn--ghost" id="src-export-btn">Export Scoped Audit JSON</button>
+          </div>
+
+          <div id="sources-container">
+            <div class="state-box state-box--pending">Loading evidence registry&hellip;</div>
+          </div>
+
+          <div class="subblock">
+            <h3 class="serif-h3">Session audit trail (scoped)</h3>
+            <div class="table-wrap">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Timestamp (UTC)</th>
+                    <th>Scope</th>
+                    <th>Action</th>
+                    <th>Target</th>
+                    <th>Detail</th>
+                  </tr>
+                </thead>
+                <tbody id="audit-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="site-footer site-footer--workspace">
+      <div class="container site-footer__inner">
+        <span class="brand__wordmark brand__wordmark--sm">VAIDH</span>
+        <span class="footer-note">One continuous workspace &middot; Backend-enforced matter isolation &middot; Zero fabricated results</span>
+      </div>
+    </footer>
+  </div>
+
+  <!-- =================================================================== -->
+  <!-- ACCESSIBLE SLIDE-OVER DRAWER (DOCUMENT PREVIEW & SOURCE RESOLVER)   -->
+  <!-- =================================================================== -->
+  <div id="drawer-backdrop" class="drawer-backdrop" hidden></div>
+  <aside
+    id="detail-drawer"
+    class="detail-drawer"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="drawer-title"
+    hidden
+  >
+    <div class="detail-drawer__header">
+      <div>
+        <p class="eyebrow" id="drawer-eyebrow">Source Inspector</p>
+        <h2 id="drawer-title" class="serif-h3">Details</h2>
+      </div>
+      <button type="button" class="btn btn--ghost btn--sm" id="drawer-close" aria-label="Close panel">
+        Close &times;
+      </button>
+    </div>
+    <div class="detail-drawer__body" id="drawer-body"></div>
+  </aside>
+
+  <script src="/app.js"></script>
+</body>
+</html>

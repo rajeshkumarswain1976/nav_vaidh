@@ -1,0 +1,12 @@
+# VAIDH core web application
+# Runs out of the box using Python 3.9+ standard library only (zero required pip installs).
+#
+# Optional packages if connecting live local ML / retrieval / Streamlit handoff modules:
+# numpy>=1.24
+# pandas>=2.0
+# rank-bm25>=0.2.2
+# sentence-transformers>=2.6
+# faiss-cpu>=1.8
+# torch>=2.1
+# transformers>=4.38
+# streamlit>=1.33
