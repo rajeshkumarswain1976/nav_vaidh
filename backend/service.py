@@ -1322,6 +1322,8 @@ class VaidhService:
                 for it in mins_raw.get(key, []):
                     if not isinstance(it, dict):
                         continue
+                    sup = it.get("superseding_or_cancelling_span")
+                    sup_id = str(sup.get("span_id") or "") if isinstance(sup, dict) else str(sup or "")
                     out.append(
                         {
                             "text": it.get("text") or "",
@@ -1329,7 +1331,7 @@ class VaidhService:
                             "span_id": it.get("span_id") or "",
                             "role": it.get("predicted_role") or it.get("minutes_role") or "",
                             "status_at_meeting_end": it.get("status_at_meeting_end") or "",
-                            "superseding_or_cancelling_span": it.get("superseding_or_cancelling_span") or "",
+                            "superseding_or_cancelling_span": sup_id,
                             "owner": it.get("responsible_person") or "Not stated",
                             "deadline": it.get("deadline") or it.get("date_or_deadline_text") or "Not stated",
                             "deadline_evidence": it.get("deadline_evidence") or "",

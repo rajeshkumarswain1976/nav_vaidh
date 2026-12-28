@@ -925,7 +925,10 @@
             el("div", {}, [
               el("div", { textContent: item.text || "Not stated" }),
               item.status_at_meeting_end ? el("div", { className: "muted-text", textContent: `Status at meeting end: ${item.status_at_meeting_end}` }) : null,
-              item.superseding_or_cancelling_span ? el("button", { type: "button", className: "chip-btn mt-12", textContent: `Revised/cancelled by ${item.superseding_or_cancelling_span}`, onClick: () => highlightTranscriptSpan(item.superseding_or_cancelling_span) }) : null,
+              item.superseding_or_cancelling_span ? (() => {
+                const sid = typeof item.superseding_or_cancelling_span === "object" ? (item.superseding_or_cancelling_span.span_id || "") : String(item.superseding_or_cancelling_span);
+                return sid ? el("button", { type: "button", className: "chip-btn mt-12", textContent: `Revised/cancelled by ${sid}`, onClick: () => highlightTranscriptSpan(sid) }) : null;
+              })() : null,
             ]),
             item.span_id ? el("button", { type: "button", className: "btn btn--ghost btn--sm", textContent: item.span_id, onClick: () => highlightTranscriptSpan(item.span_id) }) : el("span", { className: "muted-text", textContent: "N/A" }),
           ])))
@@ -984,7 +987,10 @@
                   el("td", { textContent: a.deadline || "Not stated" }),
                   el("td", {}, [
                     el("span", { className: `badge ${outcomeBadgeClass(a.status_at_meeting_end)}`, textContent: a.status_at_meeting_end || "Open" }),
-                    a.superseding_or_cancelling_span ? el("div", { className: "mt-12" }, [el("button", { type: "button", className: "chip-btn", textContent: `→ ${a.superseding_or_cancelling_span}`, onClick: () => highlightTranscriptSpan(a.superseding_or_cancelling_span) })]) : null,
+                    a.superseding_or_cancelling_span ? (() => {
+                      const sid = typeof a.superseding_or_cancelling_span === "object" ? (a.superseding_or_cancelling_span.span_id || "") : String(a.superseding_or_cancelling_span);
+                      return sid ? el("div", { className: "mt-12" }, [el("button", { type: "button", className: "chip-btn", textContent: `→ ${sid}`, onClick: () => highlightTranscriptSpan(sid) })]) : null;
+                    })() : null,
                   ]),
                   el("td", {}, [a.span_id ? el("button", { type: "button", className: "btn btn--ghost btn--sm", textContent: a.span_id, onClick: () => highlightTranscriptSpan(a.span_id) }) : el("span", { textContent: "N/A" })]),
                 ]))),
