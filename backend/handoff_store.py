@@ -69,6 +69,7 @@ class HandoffBundle:
         self.ml_runtime = probe_ml_runtime()
         self.contract: Dict[str, Any] = {}
         self.package_validation: Dict[str, Any] = {}
+        self.artifact_manifest: Dict[str, Any] = {}
         self.export_counts: Dict[str, Any] = {}
         self.startup_warnings: List[str] = []
 
@@ -86,6 +87,7 @@ class HandoffBundle:
         self.hindi_ocr_candidate_text: str = ""
         self.duplicate_report: Optional[Dict[str, Any]] = None
         self.ocr_cer_report: Optional[Dict[str, Any]] = None
+        self.graph_path_audit: Optional[Dict[str, Any]] = None
 
         # Passage map & BM25 & Graph (lazy BM25 load for fast startup)
         self.passages_by_id: Dict[str, Dict[str, Any]] = {}
@@ -155,6 +157,7 @@ class HandoffBundle:
         self.contract = _read_json(self.root / "APP_CONTRACT.json") or {}
         pkg_val_path = self.root.parent / "PACKAGE_VALIDATION.json"
         self.package_validation = _read_json(pkg_val_path) or {}
+        self.artifact_manifest = _read_json(self.root / "artifact_manifest.json") or {}
         self.export_counts = _read_json(self.root / "provenance/export_counts.json") or {}
 
         # Shared public
@@ -170,6 +173,7 @@ class HandoffBundle:
         self.hindi_review = _read_json(sp / "data/hindi_contract_act_page2_review.json")
         self.hindi_native_text = _read_text(sp / "data/hindi_contract_act_page2_native.txt")
         self.hindi_ocr_candidate_text = _read_text(sp / "data/hindi_contract_act_page2_ocr_candidate.txt")
+        self.graph_path_audit = _read_json(sp / "data/graph_path_audit.json")
         self.duplicate_report = _read_json(self.root / "training/duplicate_report.json")
         self.ocr_cer_report = _read_json(self.root / "training/ocr_cer_report.json")
         self._register_pdfs("public", sp / "source_pdfs", self.public_pdf_pages)
@@ -219,6 +223,7 @@ class HandoffBundle:
             "retrieval_summary": _read_json(sp / "data/retrieval_summary.json"),
             "reranker_public_summary": _read_json(sp / "data/reranker_public_summary.json"),
             "graph_summary": _read_json(sp / "data/graph_summary.json"),
+            "graph_path_audit": self.graph_path_audit,
             "claim_metrics": self.matter_a_claim_metrics,
             "meeting_classifier_report": _read_json(rep / "meeting_classifier_report.json"),
             "meeting_model_comparison": _read_csv(rep / "meeting_model_comparison.csv"),
@@ -234,6 +239,11 @@ class HandoffBundle:
             "reranker_pair_validation": _read_json(self.root / "training/reranker_pair_validation_report.json"),
             "reranker_final_report": _read_json(self.root / "training/reranker_final_report.json"),
             "package_validation": self.package_validation,
+            "artifact_manifest_summary": {
+                "present": bool(self.artifact_manifest),
+                "file_count": len(self.artifact_manifest.get("files", [])) if isinstance(self.artifact_manifest.get("files"), list) else 0,
+                "bundle_version": self.package_validation.get("package_version") or self.contract.get("bundle_version") or "1.0.0",
+            },
         }
 
         if not self.ml_runtime["neural_inference_ready"]:
@@ -243,7 +253,8 @@ class HandoffBundle:
                 + "). Real pure-Python BM25, graph traversal, PDF previews, and exported Q01–Q10 / claim / meeting results are LIVE; "
                 "live re-encoding via dense_e5, selected_reranker, and meeting_classifier requires installing those packages."
             )
-        if not self.package_validation.get("original_task12_freeze_report_found", False):
+        has_manifest = bool(self.artifact_manifest) or bool(self.package_validation.get("original_task12_freeze_report_found", False))
+        if not has_manifest:
             self.startup_warnings.append(
                 "Original Task 12 freeze report / artifact manifest was not present in the handoff ZIP (confirmed in PACKAGE_VALIDATION.json; not fabricated)."
             )

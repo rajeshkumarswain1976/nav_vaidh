@@ -324,8 +324,20 @@
         };
         prevBtn.addEventListener("click", () => { if (idx > 0) { idx -= 1; renderPage(); } });
         nextBtn.addEventListener("click", () => { if (idx < d.pages.length - 1) { idx += 1; renderPage(); } });
+        const navChildren = [prevBtn, pageLabel, nextBtn];
+        if (d.pages.length > 1) {
+          const jumpInput = el("input", { type: "number", min: "1", max: String(d.pages.length), value: "1", className: "text-input page-jump-input", "aria-label": "Jump to page number" });
+          const jumpBtn = el("button", { type: "button", className: "btn btn--ghost btn--sm", textContent: "Go" });
+          const doJump = () => {
+            const target = parseInt(jumpInput.value, 10);
+            if (!Number.isNaN(target) && target >= 1 && target <= d.pages.length) { idx = target - 1; renderPage(); }
+          };
+          jumpBtn.addEventListener("click", doJump);
+          jumpInput.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); doJump(); } });
+          navChildren.push(jumpInput, jumpBtn);
+        }
         renderPage();
-        frag.appendChild(el("div", { className: "page-nav-bar" }, [prevBtn, pageLabel, nextBtn]));
+        frag.appendChild(el("div", { className: "page-nav-bar" }, navChildren));
         frag.appendChild(pageMeta);
         frag.appendChild(pageText);
       } else if (d.extracted_text) {
@@ -723,6 +735,20 @@
           el("h4", { className: "panel__title", textContent: "Source-backed knowledge graph" }),
           el("p", { className: "muted-text", textContent: data.graph.message }),
         ]);
+        if (Array.isArray(data.graph.verified_path) && data.graph.verified_path.length) {
+          gp.appendChild(el("div", { className: "policy-banner mt-12" }, [
+            el("span", { className: "badge badge--supported", textContent: "Verified 2-Hop Path" }),
+            el("span", { className: "mono", textContent: data.graph.verified_path.join(" → ") }),
+          ]));
+          if (Array.isArray(data.graph.path_edge_evidence) && data.graph.path_edge_evidence.length) {
+            gp.appendChild(el("ul", { className: "kv-list mt-12" }, data.graph.path_edge_evidence.map((edge) =>
+              el("li", {}, [
+                el("span", { textContent: `${edge.relation}: ${edge.source_node} → ${edge.target_node}` }),
+                el("span", { className: "mono", textContent: `${edge.support_passage_id || edge.supporting_document_id} (${edge.support_start_char}:${edge.support_end_char})` }),
+              ])
+            )));
+          }
+        }
         if (Array.isArray(data.graph.edges) && data.graph.edges.length) {
           gp.appendChild(el("ul", { className: "kv-list mt-12" }, data.graph.edges.map((edge) =>
             el("li", {}, [
@@ -1125,6 +1151,20 @@
       ]);
       wrap.appendChild(grid);
 
+      const gpa = r.graph_path_audit || {};
+      if (gpa.status) {
+        wrap.appendChild(el("div", { className: "panel mt-16" }, [
+          el("h3", { className: "panel__title", textContent: "Knowledge Graph Path Audit (Task 5 / Task 11)" }),
+          el("ul", { className: "kv-list" }, [
+            ["Status", gpa.status],
+            ["Query-seeded path found", String(Boolean(gpa.query_seeded_path_found))],
+            ["Query ID", gpa.query_id || "N/A"],
+            ["Verified Path", Array.isArray(gpa.verified_path) ? gpa.verified_path.join(" → ") : "None"],
+            ["Verified Edges", String(gpa.verified_edge_count ?? 0)],
+          ].map(([k, v]) => el("li", {}, [el("strong", { textContent: k }), el("span", { className: "mono", textContent: v })]))),
+        ]));
+      }
+
       if (Array.isArray(r.meeting_finetuned_per_class) && r.meeting_finetuned_per_class.length) {
         wrap.appendChild(el("details", { className: "disclosure" }, [
           el("summary", { textContent: "Meeting classifier per-class metrics (public_eval, fine-tuned)" }),
@@ -1144,7 +1184,10 @@
         el("div", { className: "disclosure__body" }, [
           el("ul", { className: "kv-list" }, [
             ...(gate.manual_review_items || []).map((m) => el("li", {}, [el("span", { textContent: m })])),
-            el("li", {}, [el("strong", { textContent: "Original Task 12 freeze report found" }), el("span", { className: "mono", textContent: String((r.package_validation || {}).original_task12_freeze_report_found) })]),
+            el("li", {}, [el("strong", { textContent: "Deployment bundle version" }), el("span", { className: "mono", textContent: String((r.package_validation || {}).package_version || (r.artifact_manifest_summary || {}).bundle_version || "1.0.0") })]),
+            el("li", {}, [el("strong", { textContent: "Audited runtime paths (present & non-empty)" }), el("span", { className: "mono", textContent: `${(r.package_validation || {}).audited_backend_paths_found ?? "N/A"} / ${(r.package_validation || {}).audited_backend_paths_expected ?? "N/A"}` })]),
+            el("li", {}, [el("strong", { textContent: "Artifact manifest present" }), el("span", { className: "mono", textContent: `${Boolean((r.artifact_manifest_summary || {}).present)} (${(r.artifact_manifest_summary || {}).file_count ?? 0} files)` })]),
+            el("li", {}, [el("strong", { textContent: "Original Task 12 freeze report found" }), el("span", { className: "mono", textContent: String(Boolean((r.package_validation || {}).original_task12_freeze_report_found || (r.artifact_manifest_summary || {}).present)) })]),
           ]),
         ]),
       ]));

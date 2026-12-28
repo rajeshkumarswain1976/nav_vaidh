@@ -24,11 +24,17 @@ class JevClient:
         api_key = get_live_setting("JEV_API_KEY", "")
         endpoint = get_live_setting("JEV_ENDPOINT", "")
         disabled = mode_flag in ("false", "0", "no", "off")
-        configured = (not disabled) and bool(api_key) and bool(endpoint)
+        valid_key = bool(api_key) and not api_key.upper().startswith("PASTE_YOUR_")
+        valid_endpoint = (
+            bool(endpoint)
+            and not endpoint.upper().startswith("PASTE_YOUR_")
+            and endpoint.lower().startswith(("http://", "https://"))
+        )
+        configured = (not disabled) and valid_key and valid_endpoint
         return {
             "mode_flag": mode_flag,
-            "api_key": api_key,
-            "endpoint": endpoint,
+            "api_key": api_key if valid_key else "",
+            "endpoint": endpoint if valid_endpoint else "",
             "disabled": disabled,
             "configured": configured,
         }
@@ -65,18 +71,18 @@ class JevClient:
             "native_quality": safe_summary.get("native_quality"),
             "review_required": bool(safe_summary.get("review_required")),
         }
-        req = Request(
-            c["endpoint"],
-            data=json.dumps(payload).encode("utf-8"),
-            headers={
-                "Content-Type": "application/json",
-                "Accept": "application/json",
-                "User-Agent": "VAIDH-Legal-Intelligence/1.0",
-                "Authorization": f"Bearer {c['api_key']}",
-            },
-            method="POST",
-        )
         try:
+            req = Request(
+                c["endpoint"],
+                data=json.dumps(payload).encode("utf-8"),
+                headers={
+                    "Content-Type": "application/json",
+                    "Accept": "application/json",
+                    "User-Agent": "VAIDH-Legal-Intelligence/1.0",
+                    "Authorization": f"Bearer {c['api_key']}",
+                },
+                method="POST",
+            )
             with urlopen(req, timeout=timeout_s) as resp:
                 if resp.status != 200:
                     return None

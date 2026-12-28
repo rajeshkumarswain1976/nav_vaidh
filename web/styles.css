@@ -1539,6 +1539,7 @@ a:hover {
 }
 .page-nav-bar {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 10px;
@@ -1547,6 +1548,10 @@ a:hover {
   background: var(--ivory);
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-sm);
+}
+.page-jump-input {
+  width: 76px;
+  padding: 4px 8px;
 }
 .entity-group {
   margin-top: 10px;

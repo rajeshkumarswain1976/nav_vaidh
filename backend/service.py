@@ -840,6 +840,23 @@ class VaidhService:
                 )
             doc_ids = list({str(s.get("document_id") or "") for s in supporting if s.get("document_id")})
             g_edges = self.bundle.graph.edges_for_documents(doc_ids) if (include_graph and self.bundle.graph) else []
+            gpa = self.bundle.graph_path_audit or {}
+            verified_path = (
+                gpa.get("verified_path")
+                if (include_graph and gpa.get("query_seeded_path_found") and str(gpa.get("query_id") or "").upper() == str(matched_pq["query_id"]).upper())
+                else None
+            )
+            path_edges = gpa.get("edge_evidence", []) if verified_path else []
+            graph_status = "verified_query_seeded_path" if verified_path else ("verified" if g_edges else "no_verified_path")
+            graph_msg = (
+                f"Verified 2-hop query-seeded path for {matched_pq['query_id']}: {' → '.join(verified_path)} ({len(path_edges)} evidence-backed edges)."
+                if verified_path
+                else (
+                    f"{len(g_edges)} source-backed graph relationship(s) verified."
+                    if g_edges
+                    else "No source-backed relationship was verified for this query."
+                )
+            )
             summary = (
                 f"Loaded {len(supporting)} verified passage(s) for {matched_pq['query_id']} using exported '{want_method}' retrieval results. "
                 "Retrieved text is evidence for review, not legal advice."
@@ -864,12 +881,10 @@ class VaidhService:
                 ],
                 "graph": {
                     "requested": include_graph,
-                    "status": "verified" if g_edges else "no_verified_path",
-                    "message": (
-                        f"{len(g_edges)} source-backed graph relationship(s) verified."
-                        if g_edges
-                        else "No source-backed relationship was verified for this query."
-                    ),
+                    "status": graph_status,
+                    "message": graph_msg,
+                    "verified_path": verified_path,
+                    "path_edge_evidence": path_edges,
                     "edges": g_edges,
                 },
                 "diagnostics": {
@@ -1428,6 +1443,7 @@ class VaidhService:
                     "reranker_public_summary": r.get("reranker_public_summary"),
                     "reranker_pair_validation": r.get("reranker_pair_validation"),
                     "graph_summary": r.get("graph_summary"),
+                    "graph_path_audit": r.get("graph_path_audit"),
                     "claim_metrics": r.get("claim_metrics"),
                     "meeting_classifier_report": r.get("meeting_classifier_report"),
                     "meeting_model_comparison": r.get("meeting_model_comparison"),
@@ -1438,6 +1454,7 @@ class VaidhService:
                     "duplicate_report": r.get("duplicate_report"),
                     "client_isolation_report": r.get("client_isolation_report"),
                     "package_validation": r.get("package_validation"),
+                    "artifact_manifest_summary": r.get("artifact_manifest_summary"),
                 },
                 "isolation_checks": {
                     "backend_guard_active": True,
