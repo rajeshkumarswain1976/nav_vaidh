@@ -1336,9 +1336,13 @@
         }
         out.appendChild(panel);
       } else {
+        const notConfigured = res.groq_status && res.groq_status.configured === false;
+        const fallbackMsg = notConfigured
+          ? "Add GROQ_API_KEY in backend environment to enable optional Groq summaries."
+          : "Groq returned an empty response for this question. Please retry or ask a shorter, more specific question.";
         out.appendChild(buildStateBox(
           res.status === "abstained" ? "Evidence-based abstention" : "Groq explanation unavailable",
-          res.reason || res.explanation || "Add GROQ_API_KEY in backend environment to enable optional Groq summaries.",
+          res.reason || res.explanation || fallbackMsg,
           res.status === "abstained" ? "Abstained" : "Optional",
           "badge--review",
           "pending"

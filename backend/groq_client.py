@@ -146,7 +146,7 @@ class GroqClient:
         body = {
             "model": model,
             "temperature": 0.1,
-            "max_tokens": 450,
+            "max_tokens": 1600,
             "messages": [
                 {"role": "system", "content": system_prompt},
                 {"role": "user", "content": user_prompt},
@@ -167,12 +167,27 @@ class GroqClient:
                         return {"status": "error", "groq_status": st, "explanation": None, "reason": f"Groq HTTP 404: {err_text[:240]}"}
                 else:
                     return {"status": "error", "groq_status": st, "explanation": None, "reason": f"Groq HTTP {first_exc.code}: {err_text[:240]}"}
-            text = (((data.get("choices") or [{}])[0]).get("message") or {}).get("content") or ""
+            choice0 = (data.get("choices") or [{}])[0]
+            text = ((choice0.get("message") or {}).get("content") or "").strip()
+            finish_reason = str(choice0.get("finish_reason") or "unknown")
+            if not text:
+                return {
+                    "status": "error",
+                    "groq_status": st,
+                    "model": model,
+                    "explanation": None,
+                    "reason": (
+                        f"Groq model '{model}' returned an empty answer (finish_reason={finish_reason}). "
+                        "This can happen when a reasoning model uses its token budget on internal reasoning; please retry or shorten the question."
+                    ),
+                    "allowed_source_ids": allowed_ids,
+                }
             return {
                 "status": "ok",
                 "groq_status": st,
                 "model": model,
-                "explanation": text.strip(),
+                "explanation": text,
+                "finish_reason": finish_reason,
                 "allowed_source_ids": allowed_ids,
             }
         except HTTPError as exc:
