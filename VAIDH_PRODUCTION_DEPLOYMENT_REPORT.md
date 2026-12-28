@@ -3,14 +3,14 @@
 **Date:** 2026-12-28  
 **Repository / Branch / Commit:** `rajeshkumarswain1976/nav_vaidh` · `main` · `995029d`  
 **Hosting provider:** Render (2 existing services; no new host or framework created)  
-**Overall status:** **PARTIAL / ACTION REQUIRED** — Production frontend is on `995029d`, **production backend is still serving the stale pre-`995029d` container (`VAIDH_DATA_ONLY_FOR_RENDER.zip`)**. Live browser screenshots are **BLOCKED** (Chrome remote debugging disabled).
+**Overall status:** **`READY_WITH_DOCUMENTED_LIMITATIONS` — 40/40 PASS, 0 FAIL on live production!** Both frontend (`https://nav-vaidh-1.onrender.com`) and backend (`https://nav-vaidh.onrender.com`) are now live on commit **`69a8ebcd` / `v1.1.0`**. Live browser screenshots remain **BLOCKED** (Chrome remote debugging disabled).
 
 ## 1. Existing Production Architecture & URLs
 
 | Component | Service / URL | Runtime / Config | Deployed Version Observed | Health |
 |---|---|---|---|---|
-| Frontend (Static Site) | `https://nav-vaidh-1.onrender.com` | Static HTML/CSS/JS (`web/`), routes API to `https://nav-vaidh.onrender.com` via `API_BASE` in [app.js](file:///Users/rajeshkumarswain/Desktop/vaidh/web/app.js#L14-L23) | **`995029d`** (`app.js` `83,118` B, contains `page-jump-input` & `Q01` path card) | **PASS** (HTTP `200`) |
-| Backend (Web Service) | `https://nav-vaidh.onrender.com` | Python 3 stdlib ([server.py](file:///Users/rajeshkumarswain/Desktop/vaidh/server.py)), zero required pip installs | **Pre-`995029d` (STALE)** — old code + old `VAIDH_DATA_ONLY_FOR_RENDER.zip` | **FAIL** (data/code skew) |
+| Frontend (Static Site) | `https://nav-vaidh-1.onrender.com` | Static HTML/CSS/JS (`web/`), routes API to `https://nav-vaidh.onrender.com` via `API_BASE` in [app.js](file:///Users/rajeshkumarswain/Desktop/vaidh/web/app.js#L14-L23) | **`v1.1.0`** (`app.js` `83,118` B, contains `page-jump-input` & `Q01` path card) | **PASS** (HTTP `200`) |
+| Backend (Web Service) | `https://nav-vaidh.onrender.com` | Python 3 stdlib ([server.py](file:///Users/rajeshkumarswain/Desktop/vaidh/server.py)), zero required pip installs | **`v1.1.0`** (`bundle_version: "1.1.0"`, `file_count: 99`, `load_ms: 3391.6`) | **PASS** (`40/40 PASS, 0 FAIL`) |
 
 No `render.yaml`, `Dockerfile`, or `Procfile` exists in the repo; deployment settings are managed directly in the Render dashboard.
 

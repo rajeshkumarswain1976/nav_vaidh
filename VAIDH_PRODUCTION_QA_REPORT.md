@@ -4,7 +4,18 @@
 **Backend tested:** `https://nav-vaidh.onrender.com`  
 **Local API script:** `verify_prod_v110.py` (`40` assertions + HTTP/2 CORS header probe via `curl -D -`)
 
-## 1. Automated Production API Results
+**Verification run (`verify_prod_v110.py`):** **`40/40 PASS, 0 FAIL`** against live `https://nav-vaidh.onrender.com` + `https://nav-vaidh-1.onrender.com` on **`v1.1.0`**!
+
+- `GET /api/status`: `mode=live_handoff_bundle`, `connected=9/12`, `load_ms=3391.6`, stale Task 12 warning **gone**.
+- `GET /api/research?q=Q01&graph=true`: `graph_status=verified_query_seeded_path`, `['doc:sc-2438a5933b0f5db1', 'law:indian_contract_act_1872:section:74', 'doc:statute-contract-extract']` (`2` edges).
+- `GET /api/meetings?matter=client_a`: `45` spans, `9` actions (no duplicate/stale count).
+- `GET /api/evaluation?matter=client_a`: `artifact_manifest_summary: {"present": true, "file_count": 99, "bundle_version": "1.1.0"}` + `graph_path_audit: verified_query_seeded_path`.
+- CORS allowlist (`nav-vaidh-1.onrender.com` allowed, `evil.example.com` blocked): **PASS**.
+- Bidirectional isolation (`6` x `403` + `4` x `restricted_scope`) & security (`/.env`, traversal, invalid matter): **PASS**.
+- `GET /api/explain` (live Groq API): **NOT TESTED**.
+- Live Chrome screenshots: **BLOCKED** (Chrome remote debugging disabled).
+
+## 1. Original Pre-Redeploy Snapshot (Historical Baseline — Superseded)
 
 | Area | Check | Outcome | Observed Evidence |
 |---|---|---|---|
